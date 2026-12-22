@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4e79">
+<meta name="robots" content="noindex">
+<title>Finanças (teste)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<style>
+  body { margin:0; background:#f3f5f8; color:#1d2733; font:17px/1.45 system-ui,Roboto,sans-serif; }
+  header { background:#1f4e79; color:#fff; padding:14px 16px; font-weight:600; font-size:18px; }
+  main { max-width:520px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  h2 { font-size:16px; margin:0 0 8px; color:#1f4e79; }
+  button { font:inherit; font-weight:600; border:0; border-radius:10px; padding:13px 16px; background:#2e75b6; color:#fff; width:100%; }
+  button:disabled { opacity:.5; }
+  #mic.on { background:#c62828; }
+  #texto { min-height:52px; margin-top:12px; padding:12px; border-radius:10px; background:#f3f6fa; font-size:19px; }
+  .ok { color:#1e8e3e; font-weight:600; } .nao { color:#c62828; font-weight:600; }
+  p { margin:8px 0 0; }
+</style>
+</head>
+<body>
+<header>Finanças – teste</header>
+<main>
+  <div class="card">
+    <h2>1. Instalar</h2>
+    <button id="instalar" disabled>Instalar app</button>
+    <p id="st-inst">Se o botão não acender, use o menu ⋮ do Chrome → <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p>
+  </div>
+  <div class="card">
+    <h2>2. Microfone</h2>
+    <button id="mic">Tocar e falar</button>
+    <div id="texto">O que você falar aparece aqui.</div>
+    <p id="st-mic">Permita o microfone quando o celular perguntar.</p>
+  </div>
+  <p style="font-size:14px;color:#6b7785">Página só de teste: não acessa a planilha e não guarda o que você fala.</p>
+</main>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+function st(id, cls, txt) { $(id).className = cls; $(id).textContent = txt; }
+
+// ---------------- instalar
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+var pedido = null;
+function instalado() { $('instalar').disabled = true; st('st-inst', 'ok', '✔ Aberto como app instalado.'); }
+if (matchMedia('(display-mode: standalone)').matches) instalado();
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedido = e; $('instalar').disabled = false; });
+window.addEventListener('appinstalled', function () { st('st-inst', 'ok', '✔ Instalado. Feche o Chrome e abra pelo ícone Finanças.'); });
+$('instalar').onclick = function () { if (pedido) { pedido.prompt(); pedido = null; $('instalar').disabled = true; } };
+
+// ---------------- microfone
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, ouvindo = false;
+$('mic').onclick = function () {
+  if (!SR) { st('st-mic', 'nao', '✖ Este navegador não reconhece voz. Abra no Chrome.'); return; }
+  if (ouvindo) { rec.stop(); return; }
+  var ouviu = '', falha = '';
+  rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true;
+  rec.onstart = function () { ouvindo = true; $('mic').className = 'on'; $('mic').textContent = 'Ouvindo… fale'; st('st-mic', '', 'Diga: gastei 45 reais no mercado'); };
+  rec.onresult = function (ev) { ouviu = ''; for (var i = 0; i < ev.results.length; i++) ouviu += ev.results[i][0].transcript; $('texto').textContent = ouviu; };
+  rec.onerror = function (ev) { falha = ev.error; };
+  rec.onend = function () {
+    ouvindo = false; $('mic').className = ''; $('mic').textContent = 'Tocar e falar';
+    if (ouviu) st('st-mic', 'ok', '✔ Microfone funcionando.');
+    else st('st-mic', 'nao', '✖ Não ouvi nada (código: ' + (falha || 'sem fala') + ').');
+  };
+  try { rec.start(); } catch (e) { st('st-mic', 'nao', '✖ Erro: ' + e.message); }
+};
+</script>
+</body>
+</html>
