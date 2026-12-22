@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-GhSrnPlXaLshXJKMsMf8uldNtlAymnshbf4EW/912qM='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-FhydYPFBGkaMR4PPfIKFBZOFv7YKmG9WWiOjRfDVC2U='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f4e79">
 <meta name="robots" content="noindex">
@@ -645,6 +645,8 @@ function entender() {
 var F = null;
 function mostrarForm(r) {
   F = r; var el = $('#form'); el.style.display = 'block';
+  if (F.tipo !== 'Receita') { F.competencia = ''; F.compManual = false; }
+  else if (!F.compManual || !F.competencia) F.competencia = compSugerida();
   var cats = D.categorias.filter(function (c) {
     if (F.tipo === 'Receita') return c === 'Receitas';
     if (F.tipo === 'Aporte' || F.tipo === 'Resgate') return c === 'Investimentos';
@@ -671,6 +673,8 @@ function mostrarForm(r) {
       : '<label>Forma</label><select id="f-forma">' + opcoes(D.formas, F.forma) + '</select>') +
     '<div class="grade2"><div><label>Data</label><input id="f-data" type="date" value="' + esc(F.data) + '"></div>' +
     '<div><label>Pessoa</label><select id="f-pessoa">' + opcoes(D.pessoas, F.pessoa) + '</select></div></div>' +
+    (F.tipo === 'Receita' ? '<label>Conta no mês de</label><select id="f-comp">' + opcoes([-1, 0, 1, 2].map(function (n) {
+      return somaMes(F.data || isoHoje(), n); }).concat(F.competencia).filter(function (m, i, l) { return l.indexOf(m) === i; }).sort().map(function (m) { return { v: m, t: nomeMes(m) }; }), F.competencia) + '</select>' : '') +
     (F.meio === 'Cartão' && F.parcelas > 1 && F.valor ? '<div class="aviso">' + F.parcelas + 'x de ' + brl(F.valor / F.parcelas) +
       ' · cada parcela entra como prevista na sua fatura e é confirmada quando a fatura for importada.</div>' : '') +
     (F.tipo === 'Despesa' && F.meio !== 'Cartão' ? '<label class="interruptor"><span>' + (F.pago ? '<b>Já paguei</b>' : '<b>A pagar</b> · entra em Contas') +
@@ -682,12 +686,17 @@ function mostrarForm(r) {
   ligarForm();
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+/* mês que a receita paga: salário e vale do dia 10 em diante pagam o mês seguinte */
+function compSugerida() {
+  return somaMes(F.data || isoHoje(), (F.subcategoria === 'Salário' || F.subcategoria === 'Vale') && +(F.data || isoHoje()).slice(8, 10) >= 10 ? 1 : 0);
+}
 function lerForm() {
   F.valor = Number(String($('#f-valor').value).replace(/\./g, '').replace(',', '.')) || null;
   F.descricao = $('#f-desc').value.trim(); F.categoria = $('#f-cat').value; F.subcategoria = $('#f-sub').value;
   if ($('#f-cartao')) { F.cartao = $('#f-cartao').value; F.parcelas = +$('#f-parc').value; }
   if ($('#f-forma')) F.forma = $('#f-forma').value;
   if ($('#f-pago')) F.pago = $('#f-pago').checked;
+  if ($('#f-comp')) F.competencia = $('#f-comp').value;
   F.data = $('#f-data').value; F.pessoa = $('#f-pessoa').value;
   F.faltando = []; if (!F.valor) F.faltando.push('valor'); if (!F.categoria) F.faltando.push('categoria');
   if (F.meio === 'Cartão' && !F.cartao) F.faltando.push('cartão');
@@ -702,6 +711,11 @@ function ligarForm() {
   $$('#f-meio button').forEach(function (b) { b.onclick = function () { lerForm(); F.meio = b.dataset.v;
     if (F.meio === 'Cartão' && !F.cartao) F.cartao = D.cartaoPadrao[F.pessoa] || ''; F.formaAdivinhada = false; mostrarForm(F); }; });
   $('#f-cat').onchange = function () { lerForm(); F.subcategoria = ''; mostrarForm(F); };
+  if ($('#f-comp')) {
+    $('#f-comp').onchange = function () { F.compManual = true; lerForm(); };
+    var refaz = function () { lerForm(); mostrarForm(F); };
+    $('#f-sub').onchange = refaz; $('#f-data').onchange = refaz;
+  }
   if ($('#f-pago')) $('#f-pago').onchange = function () { lerForm(); mostrarForm(F); };
   if ($('#f-forma')) $('#f-forma').onchange = function () { lerForm(); F.pago = NA_HORA.indexOf(F.forma) >= 0; F.formaAdivinhada = false; mostrarForm(F); };
   if ($('#f-parc')) $('#f-parc').onchange = function () { lerForm(); mostrarForm(F); };
@@ -712,12 +726,44 @@ function salvar() {
   lerForm();
   if (F.faltando.length) { toast('Falta: ' + F.faltando.join(', ')); mostrarForm(F); return; }
   var b = $('#f-salvar'); b.disabled = true; b.textContent = 'Salvando…';
+  if (F.tipo !== 'Receita') { gravar(); return; }
+  // já existe essa receita prevista para o mesmo mês? confirma ela em vez de somar outra
+  var f = F;
+  api('contasDoMes', f.competencia).then(function (r) {
+    if (F !== f) return;
+    var x = r.receitas.filter(function (y) { return !y.pago && y.id && y.pessoa === f.pessoa && y.subcategoria === f.subcategoria; })
+      .sort(function (p, q) { return Math.abs(p.valor - f.valor) - Math.abs(q.valor - f.valor); })[0];
+    if (x) perguntarPrevisto(x); else gravar();
+  }).catch(falhouSalvar);
+}
+function soltarSalvar() { var b = $('#f-salvar'); if (b) { b.disabled = false; b.textContent = 'Salvar'; } }
+function falhouSalvar(e) { erro(e); soltarSalvar(); }
+function perguntarPrevisto(x) {
+  soltarSalvar();   // fechar a pergunta (tocar fora, voltar) deixa o formulário pronto de novo
+  var f = F, nome = x.subcategoria || x.descricao, recebeu = f.pago !== false;
+  abrirModal('<h2>É esta receita?</h2><p>Já existe <b>' + esc(nome) + '</b> de <b>' + brl(x.valor) + '</b> (' + esc(x.pessoa) + ') previsto para ' + esc(nomeMes(f.competencia)) + '.</p>' +
+    '<button class="btn larg" id="p-sim" style="width:100%">Sim, ' + (recebeu ? 'confirmar' : 'atualizar') + ' com ' + brl(f.valor) + '</button>' +
+    '<button class="btn sec larg" id="p-nao" style="width:100%;margin-top:10px">Não, é outra receita</button>' +
+    '<button class="btn sec larg" id="p-voltar" style="width:100%;margin-top:10px">Voltar</button>');
+  $('#p-voltar').onclick = fecharModal;
+  $('#p-nao').onclick = function () { fecharModal(); $('#f-salvar').disabled = true; $('#f-salvar').textContent = 'Salvando…'; gravar(); };
+  $('#p-sim').onclick = function () {
+    this.disabled = true;
+    (recebeu ? api('marcarPago', x.id, f.valor, f.data)
+      : api('editar', x.id, { data: x.data, tipo: 'Receita', pessoa: x.pessoa, categoria: x.categoria, subcategoria: x.subcategoria, descricao: x.descricao, valor: f.valor }))
+      .then(function () {
+        fecharModal(); toast('✔ ' + nome + (recebeu ? ' recebido' : ' atualizado') + ' · ' + nomeMes(f.competencia), 3500);
+        $('#form').style.display = 'none'; $('#frase').value = ''; F = null;
+      }).catch(function (e) { fecharModal(); falhouSalvar(e); });
+  };
+}
+function gravar() {
   api('salvarLancamento', F).then(function (r) {
     toast('✔ Salvo em ' + r.onde + (r.aPagar ? ' · a pagar (veja em Contas)' : r.aReceber ? ' · a receber (confirme em Contas)' : ''), 3500);
     if (r.aPagar) api('alertaContas').then(mostrarBadge);
     mostrarKpis(r.resumo);
     $('#form').style.display = 'none'; $('#frase').value = ''; F = null;
-  }).catch(function (e) { erro(e); b.disabled = false; b.textContent = 'Salvar'; });
+  }).catch(falhouSalvar);
 }
 
 /* ================================================================ mês */
@@ -874,7 +920,7 @@ function mostrarContas() {
       (ctaForma ? '' : '<h2 style="margin:18px 2px 8px">Receitas: recebido ' + brl(t.recebido) + (t.aReceber ? ' · <span style="color:var(--sub)">a receber ' + brl(t.aReceber) + '</span>' : '') + '</h2>' +
       '<div class="card" style="padding:4px 14px 8px">' + (r.receitas.length ? r.receitas.map(function (x, i) {
         var txt = x.pago ? 'recebido' + (x.pagoEm ? ' em ' + dataBR(x.pagoEm) : '') : x.semDia ? 'previsto para este mês' :
-          x.dias < 0 ? 'previsto para ' + dataBR(x.vencimento) + ' · ainda não confirmado' : 'previsto para ' + dataBR(x.vencimento);
+          (x.cai ? 'cai em ' : 'previsto para ') + dataBR(x.vencimento) + (x.dias < 0 ? ' · ainda não confirmado' : '');
         return '<div class="conta ' + (x.pago ? 'paga' : x.situacao === 'atrasada' ? 'logo' : 'aberta') + '" data-r="' + i + '"><div class="bola"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></div>' +
           '<div class="meio"><b>' + esc(x.descricao) + '</b><small class="venc">' + esc(txt) + '</small><small> · ' + esc(x.pessoa || '') + '</small></div>' +
           '<div class="v pos">+' + brl(x.valor) + '</div></div>';
@@ -890,7 +936,7 @@ function abrirConta(x) {
   var rec = x.tipo === 'receita', P = rec ? { feito: 'recebido', marcar: '✔ Já recebi', valor: 'Valor recebido (R$)', data: 'Recebido em', voltar: 'Desfazer: voltar para a receber' }
     : { feito: 'paga', marcar: '✔ Marcar como pago', valor: 'Valor pago (R$)', data: 'Pago em', voltar: 'Desfazer: voltar para a pagar' };
   var h = '<h2>' + esc(x.descricao) + '</h2><div class="dica" style="margin-top:-4px">' +
-    esc(rec ? (x.pago ? 'recebido' + (x.pagoEm ? ' em ' + dataBR(x.pagoEm) : '') : 'previsto para ' + dataBR(x.vencimento)) : textoVenc(x)) +
+    esc(rec ? (x.pago ? 'recebido' + (x.pagoEm ? ' em ' + dataBR(x.pagoEm) : '') : x.semDia ? 'previsto para este mês' : (x.cai ? 'cai em ' : 'previsto para ') + dataBR(x.vencimento)) : textoVenc(x)) +
     (x.pessoa ? ' · ' + esc(x.pessoa) : '') + (x.conta ? ' · ' + esc(x.conta) : '') + '</div>';
   if (x.tipo === 'fatura') h += '<div class="aviso">Total da fatura: ' + brl(x.valorFatura) + (x.importada ? '' : ' · <b>fatura ainda não importada</b>: o valor pode mudar.') + '</div>';
   if (x.pago && !x.migrada) {
@@ -1072,7 +1118,7 @@ function editarItem(x, depois) {
     '<label>Descrição</label><input id="e-desc" value="' + esc(x.descricao) + '">' +
     '<div class="grade2"><div><label>Categoria</label><select id="e-cat">' + opcoes(cats, x.categoria) + '</select></div>' +
     '<div><label>Subcategoria</label><select id="e-sub">' + opcoes(subsDe(x.categoria).concat(subsDe(x.categoria).indexOf(x.subcategoria) < 0 && x.subcategoria ? [x.subcategoria] : []), x.subcategoria, '—') + '</select></div></div>' +
-    '<div class="grade2"><div><label>Data</label><input id="e-data" type="date" value="' + esc(x.data) + '"></div><div><label>Pessoa</label><select id="e-pessoa">' + opcoes(D.pessoas, x.pessoa) + '</select></div></div>' +
+    '<div class="grade2"><div><label>' + (x.tipo === 'Receita' && x.semDia ? 'Mês que ela paga' : 'Data') + '</label><input id="e-data" type="date" value="' + esc(x.data) + '"></div><div><label>Pessoa</label><select id="e-pessoa">' + opcoes(D.pessoas, x.pessoa) + '</select></div></div>' +
     '<div class="linha" style="margin-top:16px"><button class="btn perigo" id="e-apagar">Apagar</button><button class="btn sec" id="e-fechar">Fechar</button><button class="btn larg" id="e-salvar">Salvar</button></div>');
   $('#e-cat').onchange = function () { $('#e-sub').innerHTML = opcoes(subsDe(this.value), '', '—'); };
   $('#e-fechar').onclick = fecharModal;
