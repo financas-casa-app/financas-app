@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-+nnZwh7VaI5Ez1KZcWY/s2xtvaq/v3EkwdepZSGBszM='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-GhSrnPlXaLshXJKMsMf8uldNtlAymnshbf4EW/912qM='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f4e79">
 <meta name="robots" content="noindex">
@@ -100,6 +100,9 @@
   .progresso { height:8px; background:#e9eef4; border-radius:4px; overflow:hidden; margin-top:6px; } .progresso i { display:block; height:100%; background:var(--verde); }
   .interruptor { display:flex; align-items:center; justify-content:space-between; background:#f3f6fa; border-radius:10px; padding:10px 12px; margin-top:12px; }
   .interruptor input { width:auto; transform:scale(1.4); }
+  .chips { display:flex; gap:8px; overflow-x:auto; margin:0 -12px 12px; padding:2px 12px; scrollbar-width:none; } .chips::-webkit-scrollbar { display:none; }
+  .chips button { flex:none; border:1px solid #cfd9e3; background:#fff; color:var(--azul); border-radius:20px; padding:8px 14px; font:inherit; font-size:14px; }
+  .chips button small { color:var(--sub); } .chips button.on { background:var(--azul2); border-color:var(--azul2); color:#fff; font-weight:600; } .chips button.on small { color:#fff; }
   .toque { cursor:pointer; margin-left:-6px; margin-right:-6px; padding-left:6px; padding-right:6px; border-radius:8px; } .toque:active { background:#eef3f8; }
   .toque .top b::after { content:'›'; color:#9aa7b4; font-weight:400; margin-left:8px; }
   #entrada { position:fixed; inset:0; z-index:12; background:var(--azul); color:#fff; display:none; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; }
@@ -838,33 +841,49 @@ function carregarContas() {
   $('#cta-nome').textContent = nomeMes(ctaSel);
   $('#cta-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
   api('contasDoMes', ctaSel).then(function (r) {
-    if (r.mes !== ctaSel) return; CTA = r;
-    var t = r.totais, tot = t.pago + t.aPagar;
-    var h = '<div class="resumo-contas"><div class="kpi"><small>Pago</small><b class="pos">' + brl(t.pago) + '</b></div>' +
+    if (r.mes !== ctaSel) return; CTA = r; mostrarContas();
+  }).catch(erro);
+}
+var ctaForma = '';   // '' = todas
+function formaConta(x) { return x.tipo === 'fatura' ? 'Cartão' : x.forma || 'Sem forma'; }
+function mostrarContas() {
+    var r = CTA, formas = {}, t = { pago: 0, aPagar: 0, qtd: 0, qtdPagas: 0, vencidas: 0, logo: 0, recebido: r.totais.recebido, aReceber: r.totais.aReceber };
+    r.itens.forEach(function (x) {
+      var f = formaConta(x); formas[f] = (formas[f] || 0) + 1;
+      if (ctaForma && f !== ctaForma) return;
+      t.qtd++; if (x.pago) { t.pago += x.valor; t.qtdPagas++; } else t.aPagar += x.valor;
+      if (x.situacao === 'vencida') t.vencidas++; if (x.situacao === 'logo') t.logo++;
+    });
+    if (ctaForma && !formas[ctaForma]) formas[ctaForma] = 0;
+    var tot = t.pago + t.aPagar, nomes = Object.keys(formas).sort(function (a, b) { return (b === 'Cartão') - (a === 'Cartão') || a.localeCompare(b); });
+    var chip = function (v, txt, n) { return '<button data-v="' + esc(v) + '"' + (v === ctaForma ? ' class="on"' : '') + '>' + esc(txt) + ' <small>' + n + '</small></button>'; };
+    var h = '<div class="chips" id="cta-forma">' + chip('', 'Todas', r.itens.length) + nomes.map(function (f) { return chip(f, f, formas[f]); }).join('') + '</div>' +
+      '<div class="resumo-contas"><div class="kpi"><small>Pago</small><b class="pos">' + brl(t.pago) + '</b></div>' +
       '<div class="kpi"><small>Falta pagar</small><b class="' + (t.vencidas ? 'neg' : '') + '">' + brl(t.aPagar) + '</b></div></div>' +
       '<div class="card" style="padding:4px 14px 8px">' +
       '<div class="dica" style="margin-top:8px">' + t.qtdPagas + ' de ' + t.qtd + ' pagas' + (t.vencidas ? ' · <b class="neg">' + t.vencidas + ' vencida(s)</b>' : '') +
         (t.logo ? ' · <b style="color:#a07800">' + t.logo + ' vencendo</b>' : '') + '</div>' +
       '<div class="progresso"><i style="width:' + (tot ? t.pago / tot * 100 : 0) + '%"></i></div>' +
-      (r.itens.length ? r.itens.map(function (x, i) {
+      (t.qtd ? r.itens.map(function (x, i) {
+        if (ctaForma && formaConta(x) !== ctaForma) return '';
         return '<div class="conta ' + x.situacao + '" data-i="' + i + '"><div class="bola"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></div>' +
           '<div class="meio"><b>' + esc(x.descricao) + (x.tipo === 'fatura' ? ' <span class="tag">cartão</span>' : x.repetida ? ' <span class="tag prev">fixa</span>' : '') + '</b>' +
           '<small class="venc">' + esc(textoVenc(x)) + '</small><small> · ' + esc(x.pessoa || '') + (x.forma && x.tipo !== 'fatura' ? ' · ' + esc(x.forma) : '') + '</small></div>' +
           '<div class="v">' + brl(x.valor) + '</div></div>';
-      }).join('') : '<div class="vazio">Nenhuma conta neste mês.</div>') + '</div>' +
-      '<h2 style="margin:18px 2px 8px">Receitas: recebido ' + brl(t.recebido) + (t.aReceber ? ' · <span style="color:var(--sub)">a receber ' + brl(t.aReceber) + '</span>' : '') + '</h2>' +
+      }).join('') : '<div class="vazio">Nenhuma conta ' + (ctaForma ? 'em ' + esc(ctaForma) + ' ' : '') + 'neste mês.</div>') + '</div>' +
+      (ctaForma ? '' : '<h2 style="margin:18px 2px 8px">Receitas: recebido ' + brl(t.recebido) + (t.aReceber ? ' · <span style="color:var(--sub)">a receber ' + brl(t.aReceber) + '</span>' : '') + '</h2>' +
       '<div class="card" style="padding:4px 14px 8px">' + (r.receitas.length ? r.receitas.map(function (x, i) {
         var txt = x.pago ? 'recebido' + (x.pagoEm ? ' em ' + dataBR(x.pagoEm) : '') : x.semDia ? 'previsto para este mês' :
           x.dias < 0 ? 'previsto para ' + dataBR(x.vencimento) + ' · ainda não confirmado' : 'previsto para ' + dataBR(x.vencimento);
         return '<div class="conta ' + (x.pago ? 'paga' : x.situacao === 'atrasada' ? 'logo' : 'aberta') + '" data-r="' + i + '"><div class="bola"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></div>' +
           '<div class="meio"><b>' + esc(x.descricao) + '</b><small class="venc">' + esc(txt) + '</small><small> · ' + esc(x.pessoa || '') + '</small></div>' +
           '<div class="v pos">+' + brl(x.valor) + '</div></div>';
-      }).join('') : '<div class="vazio">Nenhuma receita neste mês.</div>') + '</div>' +
+      }).join('') : '<div class="vazio">Nenhuma receita neste mês.</div>') + '</div>') +
       '<div class="dica" style="text-align:center">Entram aqui as despesas fixas, as pagas por boleto, débito automático ou transferência, e as faturas dos cartões.</div>';
     $('#cta-corpo').innerHTML = h;
     $$('#cta-corpo .conta[data-i]').forEach(function (el) { el.onclick = function () { abrirConta(CTA.itens[+el.dataset.i]); }; });
     $$('#cta-corpo .conta[data-r]').forEach(function (el) { el.onclick = function () { abrirConta(CTA.receitas[+el.dataset.r]); }; });
-  }).catch(erro);
+    $$('#cta-forma button').forEach(function (el) { el.onclick = function () { ctaForma = el.dataset.v; var x = $('#cta-forma').scrollLeft; mostrarContas(); $('#cta-forma').scrollLeft = x; }; });
 }
 function alvoDe(x) { return x.tipo === 'fatura' ? { cartao: x.cartao, mes: ctaSel } : x.id; }
 function abrirConta(x) {
