@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-DaOqcJNhiX66LEO+cvSyml2I5pfZlj+d2jgbpU/deG0='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-QORR3sa/+hzyt1YNbLudqUi3lFcKnYxg9+wQ47v1O/Y='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
@@ -107,7 +107,8 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
   .grupo::first-letter { text-transform:uppercase; }
   #toast { position:fixed; left:50%; top:62px; transform:translateX(-50%); background:#22303c; color:#fff; padding:12px 18px; border-radius:14px;
            font-size:14px; max-width:90%; opacity:0; transition:opacity .25s; z-index:20; pointer-events:none; }
-  #toast.on { opacity:1; }
+  #toast.on { opacity:1; } #toast button { pointer-events:auto; border:0; background:none; color:#7fe3c0; font:inherit; font-weight:700; padding:4px 0 4px 16px; }
+  #fila-aviso { display:none; width:100%; text-align:left; border:0; background:var(--amar); color:var(--amar-txt); border-radius:14px; padding:12px 14px; margin-bottom:12px; font:inherit; font-size:14px; } #fila-aviso.on { display:block; }
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:15; display:none; align-items:flex-end; }
   .modal.on { display:flex; } .modal .folha { background:var(--card); width:100%; max-width:640px; margin:0 auto; max-height:92vh; overflow:auto; border-radius:24px 24px 0 0; padding:20px 16px 26px; }
   .modal .folha h2 { font-size:19px; }
@@ -143,6 +144,7 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
 <header><h1>Finanças</h1><span class="chip" id="quem">…</span></header>
 
 <main>
+  <button id="fila-aviso"></button>
   <!-- ============ LANÇAR ============ -->
   <section class="tela on" id="t-lancar">
     <div class="kpis">
@@ -469,8 +471,24 @@ var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, f
 // O mesmo arquivo serve ao app antigo (dentro do Google) e ao instalado: só o site define PORTA = {url, cliente}.
 var PWA = typeof PORTA !== 'undefined';
 function api(fn) {
-  var args = Array.prototype.slice.call(arguments, 1);
-  if (PWA) return apiPorta({ fn: fn, args: args });
+  var args = Array.prototype.slice.call(arguments, 1), p = PWA ? apiPorta({ fn: fn, args: args }) : apiGoogle(fn, args);
+  if (GRAVAM.indexOf(fn) < 0) return p;
+  esquecer();   // mudou a planilha: nada do que estava na memória vale mais (antes e depois, porque uma consulta pode estar no meio)
+  return p.then(function (r) { esquecer(); return r; }, function (e) { esquecer(); throw e; });
+}
+/* Memória das telas: mostra na hora o que já foi visto e atualiza em seguida. Só enquanto o app está aberto; não grava no celular. */
+var MEM = {}, geracao = 0;
+function esquecer() { MEM = {}; geracao++; }
+/** chamada = [função, argumentos…]; mostrar(r) roda com o que está na memória e de novo se a resposta vier diferente. */
+function verApi(onde, chamada, mostrar) {
+  var k = JSON.stringify(chamada), v = MEM[k], g = geracao;
+  if (v) mostrar(JSON.parse(v)); else $(onde).innerHTML = '<div class="carregando">Carregando…</div>';
+  return api.apply(null, chamada).then(function (r) {
+    var n = JSON.stringify(r); if (g === geracao) MEM[k] = n;
+    if (n !== v) mostrar(r);
+  }).catch(erro);
+}
+function apiGoogle(fn, args) {
   return new Promise(function (ok, falha) {
     var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { falha(e && e.message ? e : new Error(String(e))); });
     r[fn].apply(r, args);
@@ -478,23 +496,97 @@ function api(fn) {
 }
 function guardado(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 function guardar(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
-var GRAVAM = ['salvarLancamento', 'editar', 'apagar', 'gravarFaturaApp', 'marcarPago', 'desmarcarPago', 'mudarVencimento'];
+var GRAVAM = ['salvarLancamento', 'editar', 'apagar', 'desfazerApagar', 'gravarFaturaApp', 'marcarPago', 'desmarcarPago', 'mudarVencimento'];
 function apiPorta(p) {
-  if (navigator.onLine === false) return Promise.reject(new Error('Sem internet. Conecte e tente de novo.'));
+  if (navigator.onLine === false) return Promise.reject(semRede('Sem internet. Conecte e tente de novo.'));
+  var corta = new AbortController(), relogio = setTimeout(function () { corta.abort(); }, 45000);
   p.sessao = guardado('sessao');
   // text/plain evita a consulta prévia do navegador (CORS), que o Apps Script não responde
-  return fetch(PORTA.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p) })
+  return fetch(PORTA.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p), signal: corta.signal })
     .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
-    .catch(function () {
-      throw new Error(GRAVAM.indexOf(p.fn) >= 0 ? 'Sem resposta do Google. Confira no Extrato se gravou antes de repetir.' : 'Sem resposta do Google. Tente de novo.');
+    .then(function (r) { clearTimeout(relogio); return r; }, function () {
+      clearTimeout(relogio);
+      throw semRede(GRAVAM.indexOf(p.fn) >= 0 ? 'Sem resposta do Google. Confira no Extrato se gravou antes de repetir.' : 'Sem resposta do Google. Tente de novo.');
     })
     .then(function (r) {
       if (r.ok) return r.dados;
+      var e = new Error(r.erro); e.sair = !!r.sair;
       if (r.sair) { guardar('sessao', ''); telaEntrar(r.erro); }
-      throw new Error(r.erro);
+      throw e;
     });
 }
-function toast(msg, ms) { var t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('on'); }, ms || 3000); }
+/** Erro de conexão: não se sabe se chegou. Diferente de uma recusa do servidor. */
+function semRede(msg) { var e = new Error(msg); e.rede = true; return e; }
+
+/* ================================================================ lançamentos aguardando internet (só no app instalado) */
+var enviando = false;
+function lerFila() { try { return JSON.parse(guardado('fila') || '[]'); } catch (e) { return []; } }
+function gravarFila(f) { guardar('fila', f.length ? JSON.stringify(f) : ''); mostrarFila(); }
+/** Guarda no celular e confere se guardou mesmo. */
+function porNaFila(o) {
+  var f = lerFila().filter(function (x) { return x.o.chave !== o.chave; });
+  gravarFila(f.concat({ email: D.email, o: o, aviso: '' }));
+  return lerFila().some(function (x) { return x.o.chave === o.chave; });
+}
+function tirarDaFila(chave) { var f = lerFila(); if (f.some(function (x) { return x.o.chave === chave; })) gravarFila(f.filter(function (x) { return x.o.chave !== chave; })); }
+function mostrarFila() {
+  var f = lerFila(), b = $('#fila-aviso'), pede = f.filter(function (x) { return x.aviso; }).length;
+  b.classList.toggle('on', !!f.length && !!D);
+  b.innerHTML = '<b>' + f.length + (f.length === 1 ? ' lançamento aguardando envio' : ' lançamentos aguardando envio') + '</b><br>' +
+    (pede ? pede + (pede === 1 ? ' precisa' : ' precisam') + ' da sua atenção. Toque para ver.' : enviando ? 'Enviando…' : 'Será enviado quando houver internet. Toque para ver.');
+}
+function mesmaPrevista(r, f) {
+  if (f.chave && r.receitas.some(function (y) { return y.id === 'L' + f.chave; })) return null;   // ela mesma já chegou: o reenvio só confirma
+  return r.receitas.filter(function (y) { return !y.pago && y.id && y.pessoa === f.pessoa && y.subcategoria === f.subcategoria; })
+    .sort(function (p, q) { return Math.abs(p.valor - f.valor) - Math.abs(q.valor - f.valor); })[0];
+}
+function enviarFila() {
+  if (!PWA || enviando || !D || !guardado('sessao') || navigator.onLine === false) return Promise.resolve();
+  var quais = lerFila().filter(function (x) { return x.email === D.email && !x.aviso && !(F && F.chave === x.o.chave); }).map(function (x) { return x.o; }), n = 0;
+  if (!quais.length) return Promise.resolve();
+  var avisar = function (o, msg) { gravarFila(lerFila().map(function (x) { if (x.o.chave === o.chave) x.aviso = msg; return x; })); };
+  var um = function (o) {
+    var antes = o.tipo === 'Receita' && o.competencia ? api('contasDoMes', o.competencia).then(function (r) { return mesmaPrevista(r, o); }) : Promise.resolve(null);
+    return antes.then(function (x) {
+      if (x) { avisar(o, 'Já existe uma receita igual prevista. Toque para conferir.'); return; }
+      return api('salvarLancamento', o).then(function (r) { tirarDaFila(o.chave); mostrarKpis(r.resumo); n++; });
+    }).catch(function (e) { if (e.rede || e.sair) throw e; avisar(o, 'Não foi aceito: ' + e.message); });
+  };
+  enviando = true; mostrarFila();
+  return quais.reduce(function (p, o) { return p.then(function () { return um(o); }); }, Promise.resolve()).catch(function () {}).then(function () {
+    enviando = false; mostrarFila();
+    if (n) { toast('✔ ' + n + (n === 1 ? ' lançamento enviado' : ' lançamentos enviados')); api('alertaContas').then(mostrarBadge).catch(function () {}); }
+  });
+}
+function abrirFila() {
+  var f = lerFila();
+  abrirModal('<h2>Aguardando envio</h2><p class="dica" style="margin-top:0">Guardados só neste celular até chegarem à planilha.</p>' + f.map(function (x, i) {
+    var minha = x.email === D.email;
+    return '<div class="item"><div class="meio"><b>' + esc(x.o.descricao || x.o.subcategoria || x.o.categoria) + '</b><small>' + dataBR(x.o.data) + ' · ' + esc(x.o.pessoa) +
+      (minha ? '' : ' · de outra conta: entre com ela para enviar') + (x.aviso ? '<br>' + esc(x.aviso) : '') + '</small>' +
+      (minha ? '<div class="linha" style="margin-top:8px"><button class="btn sec" data-abrir="' + i + '" style="padding:8px 12px">Abrir</button><button class="btn perigo" data-fora="' + i + '" style="padding:8px 12px">Descartar</button></div>' : '') +
+      '</div><div class="v">' + brl(x.o.valor) + '</div></div>'; }).join('') +
+    '<div class="linha" style="margin-top:16px"><button class="btn sec" id="fi-fechar">Fechar</button><button class="btn larg" id="fi-enviar">Enviar agora</button></div>');
+  $('#fi-fechar').onclick = fecharModal;
+  $('#fi-enviar').onclick = function () { fecharModal(); if (navigator.onLine === false) toast('Ainda sem internet.'); else enviarFila(); };
+  $$('#modal [data-abrir]').forEach(function (b) { b.onclick = function () {
+    if (enviando) { toast('Enviando. Aguarde um instante.'); return; }
+    fecharModal(); $('nav [data-t=lancar]').click(); var o = f[+b.dataset.abrir].o; o.daFila = JSON.stringify([o.valor, o.data, o.descricao, o.categoria, o.subcategoria, o.pessoa, o.meio, o.cartao, o.parcelas, o.forma]); mostrarForm(o); }; });
+  $$('#modal [data-fora]').forEach(function (b) { b.onclick = function () {
+    if (enviando) { toast('Enviando. Aguarde um instante.'); return; }
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmar?'; return; }
+    tirarDaFila(f[+b.dataset.fora].o.chave); if (lerFila().length) abrirFila(); else fecharModal(); }; });
+}
+$('#fila-aviso').onclick = abrirFila;
+window.addEventListener('online', function () { enviarFila(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) enviarFila(); });
+
+function toast(msg, ms) { var t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('on'); if (t.firstElementChild) t.firstElementChild.remove(); }, ms || 3000); }
+/** Aviso com botão (ex.: Desfazer). */
+function toastAcao(msg, rotulo, acao) {
+  toast(msg, 9000); var b = document.createElement('button'); b.textContent = rotulo; $('#toast').appendChild(b);
+  b.onclick = function () { $('#toast').classList.remove('on'); b.remove(); acao(); };
+}
 function erro(e) { toast('⚠ ' + (e && e.message ? e.message : e), 6000); }
 function isoHoje() { return D ? D.hoje : new Date().toISOString().slice(0, 10); }
 function mesDe(iso) { return iso.slice(0, 7) + '-01'; }
@@ -565,12 +657,20 @@ $('#voltar-cartoes').onclick = function () { mostrarTela('cartoes'); carregarFat
 /* ================================================================ início */
 function iniciar() {
   if (PWA && !guardado('sessao')) return telaEntrar();
+  // as listas (categorias, cartões, pessoas; nenhum valor) ficam no celular: o app abre na hora e lança sem internet
+  var l = null; if (PWA && !D) { try { l = JSON.parse(guardado('listas') || 'null'); } catch (e) {} }
+  if (l && l.pessoa) {
+    var h = new Date(); l.hoje = h.getFullYear() + '-' + ('0' + (h.getMonth() + 1)).slice(-2) + '-' + ('0' + h.getDate()).slice(-2);
+    D = l; mesSel = mesDe(D.hoje); fatSel = mesDe(D.hoje); $('#entrada').classList.remove('on'); pronto();
+  }
   api('dadosIniciais').then(function (d) {
     $('#entrada').classList.remove('on');
+    if (PWA && d.pessoa) guardar('listas', JSON.stringify(Object.assign({}, d, { resumo: null, alertaContas: null })));
+    if (l && D && d.pessoa) { D = d; $('#quem').textContent = d.pessoa; mostrarKpis(d.resumo); mostrarBadge(d.alertaContas); mostrarFila(); enviarFila(); return; }
     D = d; mesSel = mesDe(d.hoje); fatSel = mesDe(d.hoje);
     if (!d.pessoa) return perguntarQuem();
     pronto();
-  }).catch(function (e) { if (PWA && guardado('sessao')) telaAviso(e.message, 'Tentar de novo', iniciar); else if (!PWA) erro(e); });
+  }).catch(function (e) { if (l && D) { if (e.rede) toast('Sem internet: dá para lançar, e eu envio depois.', 5000); else erro(e); } else if (PWA && guardado('sessao')) telaAviso(e.message, 'Tentar de novo', iniciar); else if (!PWA) erro(e); });
 }
 
 /* ---- só no app instalado: entrar com o Google, sair, instalação */
@@ -579,7 +679,7 @@ function telaAviso(msg, botao, acao) {
   $('#ent-btn').onclick = function () { $('#ent-btn').disabled = true; acao(); };
   $('#entrada').classList.add('on');
 }
-function telaEntrar(msg) { D = null; fecharModal(); telaAviso(msg || 'Entre com a mesma conta Google cadastrada na planilha.', 'Entrar com o Google', irParaGoogle); }
+function telaEntrar(msg) { D = null; esquecer(); guardar('listas', ''); fecharModal(); mostrarFila(); telaAviso(msg || 'Entre com a mesma conta Google cadastrada na planilha.', 'Entrar com o Google', irParaGoogle); }
 function aleatorio() { return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(24)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
 function irParaGoogle() {
   var nonce = aleatorio(), state = aleatorio();
@@ -612,8 +712,11 @@ if (PWA) {
     marcarSeg('#m-tema', temaEscolhido());
     $$('#m-tema button').forEach(function (b) { b.onclick = function () { guardar('tema', b.dataset.v); aplicarTema(); marcarSeg('#m-tema', b.dataset.v); }; });
     $('#m-fica').onclick = fecharModal;
-    $('#m-sair').onclick = function () { this.disabled = true;
-      apiPorta({ fn: 'sair' }).then(function () { guardar('sessao', ''); telaEntrar('Você saiu.'); }).catch(function (e) { if (D) $('#m-sair').disabled = false; erro(e); }); };
+    $('#m-sair').onclick = function () {
+      var n = lerFila().filter(function (x) { return x.email === D.email; }).length;
+      if (n && this.dataset.ok !== '1') { this.dataset.ok = '1'; this.textContent = 'Sair e perder ' + n + ' não enviado' + (n > 1 ? 's' : '') + '?'; return; }
+      var meu = D.email; this.disabled = true;
+      apiPorta({ fn: 'sair' }).then(function () { gravarFila(lerFila().filter(function (x) { return x.email !== meu; })); guardar('sessao', ''); telaEntrar('Você saiu.'); }).catch(function (e) { if (D) $('#m-sair').disabled = false; erro(e); }); };
   };
 }
 function perguntarQuem() {
@@ -625,7 +728,7 @@ function perguntarQuem() {
   });
 }
 function pronto() {
-  $('#quem').textContent = D.pessoa;
+  $('#quem').textContent = D.pessoa; mostrarFila(); enviarFila();
   mostrarKpis(D.resumo); mostrarBadge(D.alertaContas); ctaSel = mesDe(D.hoje);
   $('#imp-cartao').innerHTML = opcoes(D.cartoes.map(function (k) { return k.nome; }));
   var ms = []; for (var i = -3; i <= 2; i++) ms.push({ v: somaMes(mesDe(D.hoje), i), t: nomeMes(somaMes(mesDe(D.hoje), i)) });
@@ -799,13 +902,22 @@ function salvar() {
   var f = F;
   api('contasDoMes', f.competencia).then(function (r) {
     if (F !== f) return;
-    var x = r.receitas.filter(function (y) { return !y.pago && y.id && y.pessoa === f.pessoa && y.subcategoria === f.subcategoria; })
-      .sort(function (p, q) { return Math.abs(p.valor - f.valor) - Math.abs(q.valor - f.valor); })[0];
+    var x = mesmaPrevista(r, f);
     if (x) perguntarPrevisto(x); else gravar();
-  }).catch(falhouSalvar);
+  }).catch(function (e) { falhouSalvar(e, f); });
 }
 function soltarSalvar() { var b = $('#f-salvar'); if (b) { b.disabled = false; b.textContent = 'Salvar'; } }
-function falhouSalvar(e) { erro(e); soltarSalvar(); }
+function fecharForm(f) { if (F === f) { $('#form').style.display = 'none'; $('#frase').value = ''; F = null; } }   // só se ainda for o mesmo lançamento na tela
+function falhouSalvar(e, f) {
+  if (PWA && D && e && e.rede && f) {   // sem resposta: guarda no celular e envia depois, com o mesmo código (não duplica)
+    f.chave = f.chave || aleatorio().slice(0, 16);
+    if (porNaFila(f)) {
+      toast('Sem internet: guardei neste celular e envio depois.', 5000);
+      fecharForm(f); return;
+    }
+  }
+  erro(e); if (F === f) soltarSalvar();
+}
 function perguntarPrevisto(x) {
   soltarSalvar();   // fechar a pergunta (tocar fora, voltar) deixa o formulário pronto de novo
   var f = F, nome = x.subcategoria || x.descricao, recebeu = f.pago !== false;
@@ -820,18 +932,21 @@ function perguntarPrevisto(x) {
     (recebeu ? api('marcarPago', x.id, f.valor, f.data)
       : api('editar', x.id, { data: x.data, tipo: 'Receita', pessoa: x.pessoa, categoria: x.categoria, subcategoria: x.subcategoria, descricao: x.descricao, valor: f.valor }))
       .then(function () {
-        fecharModal(); toast('✔ ' + nome + (recebeu ? ' recebido' : ' atualizado') + ' · ' + nomeMes(f.competencia), 3500);
+        tirarDaFila(f.chave); fecharModal(); toast('✔ ' + nome + (recebeu ? ' recebido' : ' atualizado') + ' · ' + nomeMes(f.competencia), 3500);
         $('#form').style.display = 'none'; $('#frase').value = ''; F = null;
-      }).catch(function (e) { fecharModal(); falhouSalvar(e); });
+      }).catch(function (e) { fecharModal(); erro(e); soltarSalvar(); });
   };
 }
 function gravar() {
-  api('salvarLancamento', F).then(function (r) {
-    toast('✔ Salvo em ' + r.onde + (r.aPagar ? ' · a pagar (veja em Contas)' : r.aReceber ? ' · a receber (confirme em Contas)' : ''), 3500);
+  var f = F; f.chave = f.chave || aleatorio().slice(0, 16);
+  api('salvarLancamento', f).then(function (r) {
+    tirarDaFila(f.chave);
+    var mudou = f.daFila && f.daFila !== JSON.stringify([f.valor, f.data, f.descricao, f.categoria, f.subcategoria, f.pessoa, f.meio, f.cartao, f.parcelas, f.forma]);
+    if (r.repetido && mudou) toast('⚠ Este lançamento já tinha chegado à planilha, sem a sua mudança. Corrija pelo Extrato.', 9000);
+    else toast('✔ Salvo em ' + r.onde + (r.aPagar ? ' · a pagar (veja em Contas)' : r.aReceber ? ' · a receber (confirme em Contas)' : ''), 3500);
     if (r.aPagar) api('alertaContas').then(mostrarBadge);
-    mostrarKpis(r.resumo);
-    $('#form').style.display = 'none'; $('#frase').value = ''; F = null;
-  }).catch(falhouSalvar);
+    mostrarKpis(r.resumo); fecharForm(f);
+  }).catch(function (e) { falhouSalvar(e, f); });
 }
 
 /* ================================================================ mês */
@@ -845,8 +960,7 @@ function botoesPessoa() {
 function carregarMes() {
   $('#mes-nome').textContent = nomeMes(mesSel);
   botoesPessoa();
-  $('#mes-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
-  api('resumoMes', mesSel, pessoaSel).then(function (r) {
+  verApi('#mes-corpo', ['resumoMes', mesSel, pessoaSel], function (r) {
     if (r.mes !== mesSel || r.pessoa !== pessoaSel) return;
     if (!r.pessoa) mostrarKpis(r);
     var t = r.totais, max = Math.max.apply(null, r.listaCategorias.map(function (c) { return c.total; }).concat([1]));
@@ -856,6 +970,7 @@ function carregarMes() {
       '<div><small>Aplicou</small><b>' + brl(t.aportes - t.resgates) + '</b></div></div></div>' +
       '<div class="card"><h2>Para onde foi</h2><div class="dica" style="margin:-6px 0 6px">contas ' + brl(r.despContas.Realizado + r.despContas.Previsto) + ' · cartões ' + brl(r.despCartoes.Realizado + r.despCartoes.Previsto) +
       (prev ? '<br>inclui ' + brl(prev) + ' ainda previstos (barra clara)' : '') +
+      (r.entreNos ? '<br>' + brl(r.entreNos) + ' de transferências entre vocês não contam aqui' : '') +
       (r.casalDividido ? '<br>inclui ' + brl(r.casalDividido) + ' de gastos do casal divididos entre vocês' : '') + '</div>' +
       (r.listaCategorias.length ? r.listaCategorias.map(function (c) { return barraCat('Despesa', c.categoria, c, max, t.despesas); }).join('')
         : '<div class="vazio">Nenhum gasto neste mês.</div>') + '</div>' +
@@ -863,12 +978,12 @@ function carregarMes() {
       (r.receitas.Previsto ? '<div class="dica" style="margin:-6px 0 6px">' + brl(r.receitas.Realizado) + ' recebido · ' + brl(r.receitas.Previsto) + ' a receber (barra clara)</div>' : '') +
       (r.listaReceitas.length ? r.listaReceitas.map(function (c) { return barraCat('Receita', c.tipo, c, r.listaReceitas[0].total || 1, t.receitas); }).join('')
         : '<div class="vazio">Nenhuma receita neste mês.</div>') + '</div>' +
-      (r.pessoa ? '' : '<div class="card"><h2>Por pessoa</h2>' + Object.keys(r.pessoas).filter(function (p) { return r.pessoas[p].receitas || r.pessoas[p].despesas; }).map(function (p) {
+      (r.pessoa ? '' : '<div class="card"><h2>Por pessoa</h2>' + (r.entreNos ? '<div class="dica" style="margin:-6px 0 4px">com as transferências entre vocês</div>' : '') + Object.keys(r.pessoas).filter(function (p) { return r.pessoas[p].receitas || r.pessoas[p].despesas; }).map(function (p) {
         var x = r.pessoas[p]; return '<div class="item"><div class="meio"><b>' + esc(p) + '</b><small>entrou ' + brl(x.receitas) + '</small></div><div class="v">' + brl(x.despesas) + '</div></div>';
       }).join('') + '</div>');
     $('#mes-corpo').innerHTML = h;
     $$('#mes-corpo .toque').forEach(function (el) { el.onclick = function () { abrirDetalhe(el.dataset.tipo, el.dataset.nome); }; });
-  }).catch(erro);
+  });
 }
 
 /* ================================================================ detalhe de uma categoria */
@@ -884,7 +999,7 @@ function calcDetalhe(itens, tipo, nome, filtro, pessoas) {
   itens.forEach(function (x, i) {
     var chave = tipo === 'Receita' ? x.subcategoria || 'Outras Receitas' : x.categoria || '(sem categoria)';
     var w = pesoPessoa(x.pessoa, filtro, pessoas);
-    if (x.tipo !== tipo || chave !== nome || !w) return;
+    if (x.tipo !== tipo || chave !== nome || !w || (!filtro && x.entreNos)) return;   // em Todos, transferência entre vocês não é gasto nem receita
     var sub = tipo === 'Receita' ? nome : x.subcategoria || '(sem subcategoria)', v = x.valor * w;
     g[sub] = g[sub] || { nome: sub, total: 0, itens: [] };
     g[sub].total += v; g[sub].itens.push({ i: i, valor: v, inteiro: w < 1 ? x.valor : null });
@@ -898,12 +1013,12 @@ var DET = null;   // {tipo, nome, mes, pessoa, rolagem, mudou}
 function abrirDetalhe(tipo, nome) {
   DET = { tipo: tipo, nome: nome, mes: mesSel, pessoa: pessoaSel, rolagem: window.scrollY, mudou: false };
   try { history.pushState({ detalhe: 1 }, ''); } catch (e) {}
-  mostrarTela('detalhe'); $('#det-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
+  mostrarTela('detalhe');
   carregarDetalhe();
 }
 function carregarDetalhe() {
   var d = DET; if (!d) return;
-  api('lancamentosMes', d.mes).then(function (r) { if (DET === d) mostrarDetalhe(r.itens); }).catch(erro);
+  verApi('#det-corpo', ['lancamentosMes', d.mes], function (r) { if (DET === d) mostrarDetalhe(r.itens); });
 }
 function mostrarDetalhe(itens) {
   var r = calcDetalhe(itens, DET.tipo, DET.nome, DET.pessoa, D.pessoas), receita = DET.tipo === 'Receita';
@@ -943,10 +1058,9 @@ function textoVenc(x) {
 }
 function carregarContas() {
   $('#cta-nome').textContent = nomeMes(ctaSel);
-  $('#cta-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
-  api('contasDoMes', ctaSel).then(function (r) {
+  verApi('#cta-corpo', ['contasDoMes', ctaSel], function (r) {
     if (r.mes !== ctaSel) return; CTA = r; mostrarContas();
-  }).catch(erro);
+  });
 }
 var ctaForma = '';   // '' = todas
 function formaConta(x) { return x.tipo === 'fatura' ? 'Cartão' : x.forma || 'Sem forma'; }
@@ -1037,8 +1151,9 @@ function tagOrigem(o, s) {
 var CORES_CARTAO = ['#6b3fb5', '#0e6f7a', '#a8482a', '#2f62bd', '#8f3a72', '#47682a'];
 function carregarFaturas() {
   $('#fat-nome').textContent = 'Fatura de ' + nomeMes(fatSel).toLowerCase();
-  $('#fat-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
-  api('faturas', fatSel).then(function (fs) {
+  var mes = fatSel;
+  verApi('#fat-corpo', ['faturas', mes], function (fs) {
+    if (mes !== fatSel) return;
     var tot = fs.reduce(function (s, f) { return s + f.total; }, 0);
     $('#fat-corpo').innerHTML = '<div class="heroi"><small>Total dos cartões</small><b class="grande">' + brl(tot) + '</b></div>' +
       fs.map(function (f, i) {
@@ -1052,7 +1167,7 @@ function carregarFaturas() {
           '</div>';
       }).join('');
     $$('#fat-corpo [data-i]').forEach(function (b) { b.onclick = function () { var l = $('#fl-' + b.dataset.i); var ab = l.style.display === 'none'; l.style.display = ab ? 'block' : 'none'; b.textContent = ab ? 'Esconder compras' : 'Ver compras'; }; });
-  }).catch(erro);
+  });
 }
 
 /* ================================================================ importar */
@@ -1098,8 +1213,8 @@ function mostrarImport() {
 var ULT = [];
 function nomeDia(iso) { return new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }); }
 function carregarUltimos() {
-  $('#ult-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
-  api('ultimos', 60).then(function (u) {
+  verApi('#ult-corpo', ['ultimos', 60], function (u) {
+    if (lanModo !== 'recentes') return;
     ULT = u; var h = '', dia = '';
     u.forEach(function (x, i) {
       if (x.data !== dia) { dia = x.data; h += (h ? '</div>' : '') + '<div class="grupo">' + nomeDia(dia) + '</div><div class="card" style="padding:4px 14px">'; }
@@ -1110,7 +1225,7 @@ function carregarUltimos() {
     });
     $('#ult-corpo').innerHTML = h ? h + '</div>' : '<div class="vazio">Nada lançado ainda.</div>';
     $$('#ult-corpo [data-i]').forEach(function (el) { el.onclick = function () { editarItem(ULT[+el.dataset.i]); }; });
-  }).catch(erro);
+  });
 }
 var lanModo = 'mes', lanSel = null, lanGrupo = '', LAN = null;
 var GRUPOS = [['credito', 'Cartão de crédito'], ['debito', 'Débito, PIX e outros'], ['receita', 'Receitas'], ['invest', 'Investimentos e transferências']];
@@ -1125,13 +1240,12 @@ function carregarExtrato() {
   if (lanModo === 'recentes') return carregarUltimos();
   lanSel = lanSel || mesDe(D.hoje); $('#lan-nome').textContent = nomeMes(lanSel); LAN = null;
   if (!$('#lan-pessoa').options.length) $('#lan-pessoa').innerHTML = opcoes(D.pessoas, '', 'Todas as pessoas');
-  $('#ult-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
-  api('lancamentosMes', lanSel).then(function (r) { if (r.mes !== lanSel || lanModo !== 'mes') return; LAN = r; mostrarLancamentos(); }).catch(erro);
+  verApi('#ult-corpo', ['lancamentosMes', lanSel], function (r) { if (r.mes !== lanSel || lanModo !== 'mes') return; LAN = r; mostrarLancamentos(); });
 }
 /** Uma linha de lançamento (Extrato e detalhe). o = {valor, inteiro, semCat, comTipo} */
 function linhaLanc(x, i, o) {
   var mais = x.tipo === 'Receita' || x.tipo === 'Resgate', v = o.valor === undefined ? x.valor : o.valor;
-  return '<div class="item" data-i="' + i + '">' + iconeCat(x.categoria).html + '<div class="meio"><b>' + esc(x.descricao || x.subcategoria) + tagOrigem(x.origem, x.status) + '</b><small>' +
+  return '<div class="item" data-i="' + i + '">' + iconeCat(x.categoria).html + '<div class="meio"><b>' + esc(x.descricao || x.subcategoria) + tagOrigem(x.origem, x.status) + (x.entreNos ? '<span class="tag">entre vocês</span>' : '') + '</b><small>' +
     (x.semDia || o.semData ? '' : dataBR(x.data) + ' · ') + (o.comTipo ? esc(x.tipo) + ' · ' : '') + (o.semCat ? '' : esc(x.categoria) + ' · ') + esc(x.meio || '') +
     (x.parcela ? ' · ' + esc(x.parcela) : '') + ' · ' + esc(x.pessoa) + (o.inteiro ? ' · ' + (Math.abs(v * 2 - o.inteiro) < 0.01 ? 'metade' : 'parte') + ' de ' + brl(o.inteiro) : '') +
     '</small></div><div class="v ' + (mais ? 'pos' : '') + '">' + (mais ? '+' : '') + brl(v) + '</div></div>';
@@ -1150,14 +1264,15 @@ function mostrarLancamentos() {
     if (lanGrupo && g[0] !== lanGrupo) return;
     var lista = LAN.itens.filter(function (x) { return x.grupo === g[0] && (!pes || x.pessoa === pes); });
     if (!lista.length) { if (lanGrupo) h += '<div class="vazio">Nada em ' + g[1] + ' neste mês.</div>'; return; }
-    var tot = 0, prev = 0, cartoes = {}, dia = '';
+    var tot = 0, prev = 0, nos = 0, cartoes = {}, dia = '';
     lista.forEach(function (x) {
+      if (!pes && x.entreNos) { nos += x.valor; return; }
       tot += x.valor; if (x.status === 'Previsto') prev += x.valor;
       if (g[0] === 'credito') cartoes[x.meio] = (cartoes[x.meio] || 0) + x.valor;
     });
     h += '<div class="card" data-g="' + g[0] + '"><div class="cartao-h"><h2 style="margin:0">' + g[1] + '</h2>' +
       (g[0] === 'invest' ? '' : '<b class="' + (g[0] === 'receita' ? 'pos' : '') + '">' + brl(tot) + '</b>') + '</div>' +
-      '<div class="dica" style="margin:2px 0 4px">' + lista.length + (lista.length === 1 ? ' lançamento' : ' lançamentos') + (prev ? ' · ' + brl(prev) + ' previsto' : '') +
+      '<div class="dica" style="margin:2px 0 4px">' + lista.length + (lista.length === 1 ? ' lançamento' : ' lançamentos') + (prev ? ' · ' + brl(prev) + ' previsto' : '') + (nos ? '<br>' + brl(nos) + ' entre vocês não somam aqui' : '') +
       (g[0] === 'credito' ? '<br>' + Object.keys(cartoes).map(function (k) { return esc(k) + ' ' + brl(cartoes[k]); }).join(' · ') : '') + '</div>' +
       lista.filter(function (x) { return !x.semDia; }).concat(lista.filter(function (x) { return x.semDia; })).map(function (x) {
         var d = x.semDia ? 'Sem dia definido' : nomeDia(x.data), tit = d === dia ? '' : '<div class="grupo">' + esc(d) + '</div>'; dia = d;
@@ -1191,7 +1306,8 @@ function editarItem(x, depois) {
     var b = this;
     if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmar?'; return; }
     b.disabled = true;
-    api('apagar', x.id).then(function () { fecharModal(); toast('Apagado'); depois(); }).catch(erro);
+    api('apagar', x.id).then(function () { fecharModal(); depois();
+      toastAcao('Apagado', 'Desfazer', function () { api('desfazerApagar', x.id).then(function () { toast('✔ Voltou'); depois(); }).catch(erro); }); }).catch(function (e) { b.disabled = false; erro(e); });
   };
 }
 
