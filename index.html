@@ -2,27 +2,36 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-QxhONAEbmXqygpCaBziZuBeQzW6vBLkjYb0XQ5//7mQ='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-DaOqcJNhiX66LEO+cvSyml2I5pfZlj+d2jgbpU/deG0='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f4f7fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#10161d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>Finanças</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
 <base target="_top">
+<script>
+// Cores do app: claro (padrão), escuro ou auto (segue o celular). Fica guardado só neste celular e é aplicado antes de a tela aparecer.
+function temaEscolhido() { try { return localStorage.getItem('tema') || 'claro'; } catch (e) { return 'claro'; } }
+var celularEscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : { matches: false };
+function aplicarTema() {
+  var t = temaEscolhido(), escuro = t === 'escuro' || (t === 'auto' && celularEscuro.matches);
+  document.documentElement.setAttribute('data-tema', escuro ? 'escuro' : 'claro');
+  var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = escuro ? '#10161d' : '#f4f7fa';
+}
+aplicarTema();
+if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', aplicarTema);
+</script>
 <style>
-  :root { color-scheme:light dark; --fundo:#f4f7fa; --card:#fff; --txt:#14212e; --sub:#556371; --borda:#e1e8ef; --trilho:#e3ebf1; --suave:#edf3f7; --campo:#fff;
+  :root { color-scheme:light; --fundo:#f4f7fa; --card:#fff; --txt:#14212e; --sub:#556371; --borda:#e1e8ef; --trilho:#e3ebf1; --suave:#edf3f7; --campo:#fff;
           --hero:#0b4f6c; --hero-sub:#cfe5ee; --hero-trilho:rgba(255,255,255,.22); --ac:#0e7580; --on-ac:#fff; --ac-txt:#0b6670;
           --verde:#0b7448; --verde-bg:#e2f3ea; --verm:#b3261e; --verm-bg:#fceceb; --amar:#fff3cd; --amar-txt:#735200; --amar-b:#c99700;
           --bola:#8b9aa8; --sombra:0 1px 2px rgba(20,33,46,.05),0 4px 14px rgba(20,33,46,.05); --raio:18px; }
-  @media (prefers-color-scheme: dark) {
-    :root { --fundo:#10161d; --card:#1b242e; --txt:#eef3f7; --sub:#a3b1be; --borda:#2c3844; --trilho:#2f3c49; --suave:#26323e; --campo:#141c24;
+    :root[data-tema=escuro] { color-scheme:dark; --fundo:#10161d; --card:#1b242e; --txt:#eef3f7; --sub:#a3b1be; --borda:#2c3844; --trilho:#2f3c49; --suave:#26323e; --campo:#141c24;
             --hero:#124a61; --hero-sub:#cfe5ee; --hero-trilho:rgba(255,255,255,.2); --ac:#3cc8b4; --on-ac:#06231f; --ac-txt:#5fd6c5;
             --verde:#5bd69b; --verde-bg:#173a2b; --verm:#ff9a92; --verm-bg:#43201f; --amar:#3b3114; --amar-txt:#f3d47e; --amar-b:#d8ab2c;
             --bola:#7f8f9e; --sombra:none; }
-  }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; background:var(--fundo); color:var(--txt); font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   button { color:inherit; font-family:inherit; }
@@ -598,7 +607,10 @@ if (PWA) {
   $('#quem').onclick = function () {
     if (!D) return;
     abrirModal('<h2>' + esc(D.pessoa) + '</h2><p class="dica" style="margin-top:0">' + esc(D.email) + '</p>' +
+      '<label>Cores do app</label><div class="seg" id="m-tema" style="margin-bottom:20px"><button data-v="claro">Claro</button><button data-v="escuro">Escuro</button><button data-v="auto">Automático</button></div>' +
       '<div class="linha"><button class="btn sec larg" id="m-fica">Voltar</button><button class="btn perigo larg" id="m-sair">Sair deste celular</button></div>');
+    marcarSeg('#m-tema', temaEscolhido());
+    $$('#m-tema button').forEach(function (b) { b.onclick = function () { guardar('tema', b.dataset.v); aplicarTema(); marcarSeg('#m-tema', b.dataset.v); }; });
     $('#m-fica').onclick = fecharModal;
     $('#m-sair').onclick = function () { this.disabled = true;
       apiPorta({ fn: 'sair' }).then(function () { guardar('sessao', ''); telaEntrar('Você saiu.'); }).catch(function (e) { if (D) $('#m-sair').disabled = false; erro(e); }); };
