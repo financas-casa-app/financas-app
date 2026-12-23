@@ -2,11 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-9juA66FAiE6xK8kOY2O/RUWU9Vz21OP4omP98fi3lqo='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-7CpMFkNUSm0mb60rRKApDeHe3epP8Km+imp/C3nOF28='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
+<meta name="versao" content="657d639945">
 <title>Finanças</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
@@ -119,6 +120,7 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
            font-size:14px; max-width:90%; opacity:0; transition:opacity .25s; z-index:20; pointer-events:none; }
   #toast { white-space:pre-line; } #toast.on { opacity:1; } #toast button { pointer-events:auto; border:0; background:none; color:#7fe3c0; font:inherit; font-weight:700; padding:4px 0 4px 16px; }
   #fila-aviso { display:none; width:100%; text-align:left; border:0; background:var(--amar); color:var(--amar-txt); border-radius:14px; padding:12px 14px; margin-bottom:12px; font:inherit; font-size:14px; } #fila-aviso.on { display:block; }
+  #nova { display:none; align-items:center; justify-content:space-between; gap:12px; background:var(--card); border:1px solid var(--borda); border-radius:14px; padding:10px 10px 10px 14px; margin-bottom:12px; font-size:14px; } #nova.on { display:flex; } #nova .btn { width:auto; padding:10px 16px; margin:0; }
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:15; display:none; align-items:flex-end; }
   .modal.on { display:flex; } .modal .folha { background:var(--card); width:100%; max-width:640px; margin:0 auto; max-height:92vh; overflow:auto; border-radius:24px 24px 0 0; padding:20px 16px 26px; }
   .modal .folha h2 { font-size:19px; }
@@ -154,6 +156,7 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
 <header><h1>Finanças</h1><button type="button" class="chip" id="quem" aria-label="Cadastros e ajustes">…</button></header>
 
 <main>
+  <div id="nova" role="status"><span>Tem versão nova do app</span><button type="button" class="btn" id="nova-ok">Atualizar</button></div>
   <button id="fila-aviso"></button>
   <!-- ============ LANÇAR ============ -->
   <section class="tela on" id="t-lancar">
@@ -858,7 +861,23 @@ function voltaDoGoogle() {
 if (PWA) {
   $('#entrada img').src = 'icone-192.png';
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  document.addEventListener('visibilitychange', verVersao); window.addEventListener('online', verVersao); setInterval(verVersao, 1800000);
 }
+/** O celular deixa o app aberto na memória por dias: ao voltar para ele, compara com o que está publicado. Nunca recarrega sozinho. */
+var VISTO = Date.now();
+function versaoDe(html) { var m = String(html).match(/<meta name="versao" content="([0-9a-f]+)">/); return m ? m[1] : ''; }
+function verVersao() {
+  var minha = $('meta[name=versao]'); if (!minha || document.hidden || Date.now() - VISTO < 60000) return Promise.resolve();
+  VISTO = Date.now();
+  return fetch(location.pathname, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    var v = versaoDe(t); if (v) $('#nova').classList.toggle('on', v !== minha.content);
+  }).catch(function () {});
+}
+$('#nova-ok').onclick = function () {
+  if (enviando) { toast('Enviando. Aguarde um instante.'); return; }
+  if (F || MOV || $('#frase').value.trim() || $$('main textarea').some(function (t) { return t.value.trim(); })) { toast('Salve ou cancele o que está preenchendo e toque de novo.', 4500); return; }
+  this.disabled = true; this.textContent = 'Atualizando…'; location.reload();
+};
 function perguntarQuem() {
   abrirModal('<h2>Quem está usando este celular?</h2><p class="dica" style="margin-top:0">Escolha uma vez; o app guarda seu e-mail (' +
     esc(D.email || 'sem e-mail') + ') na aba Config.</p>' +
