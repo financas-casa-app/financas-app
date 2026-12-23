@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-w+h6WKPg1kH8t0mn2/CezME7phis6ueQyPXYRq2tnck='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-T0aKNv5ySUBWK6ilYtzDfUvV4jSbnwQeSr5vwA5LApk='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
@@ -50,6 +50,9 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
   .quadro { padding:12px 14px; min-height:112px; } .quadro table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
   .quadro th { color:var(--sub); font-weight:400; font-size:13px; text-align:right; padding:3px 0; } .quadro td { text-align:right; padding:5px 0 5px 4px; white-space:nowrap; }
   .quadro th:first-child, .quadro td:first-child { text-align:left; padding-left:0; } .quadro .total td { border-top:1px solid var(--borda); font-weight:700; padding-top:8px; }
+  .quadro .mesnav { margin-bottom:4px; } .quadro .mesnav button { width:40px; height:40px; box-shadow:none; }
+  .quadro #kpi-mes { width:auto; border:0; background-color:transparent; font-size:17px; font-weight:700; text-align:center; text-align-last:center; }
+  #kpis { min-height:112px; }
   @media (max-width:350px) { .quadro { padding:12px 10px; } .quadro table { font-size:12.5px; } }
   .heroi { background:var(--hero); color:#fff; border-radius:22px; padding:18px; margin-bottom:14px; }
   .heroi small { color:var(--hero-sub); font-size:13px; display:block; } .heroi .grande { font-size:32px; line-height:1.2; font-weight:700; display:block; overflow-wrap:anywhere; }
@@ -149,7 +152,7 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
   <button id="fila-aviso"></button>
   <!-- ============ LANÇAR ============ -->
   <section class="tela on" id="t-lancar">
-    <div class="card quadro" id="kpis"></div>
+    <div class="card quadro"><div class="mesnav" id="kpi-nav"><button data-d="-1" aria-label="Mês anterior">‹</button><select id="kpi-mes" aria-label="Escolher o mês"></select><button data-d="1" aria-label="Próximo mês">›</button></div><div id="kpis"></div></div>
     <div class="card">
       <div class="mic-area">
         <button id="mic" aria-label="Falar"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
@@ -647,6 +650,7 @@ $$('nav button').forEach(function (b) {
     $$('nav button').forEach(function (x) { x.classList.toggle('on', x === b); });
     $$('.tela').forEach(function (t) { t.classList.toggle('on', t.id === 't-' + b.dataset.t); });
     window.scrollTo(0, 0);
+    if (b.dataset.t === 'lancar' && D && D.pessoa) carregarKpis();
     if (b.dataset.t === 'mes') carregarMes();
     if (b.dataset.t === 'cartoes') carregarFaturas();
     if (b.dataset.t === 'ultimos') carregarExtrato();
@@ -761,14 +765,38 @@ function abrirLimite(nome) {
   $('#l-salvar').onclick = function () { var v = Number($('#l-valor').value.replace(/\./g, '').replace(',', '.')); if (!(v > 0)) { toast('Informe o valor.'); return; } mandar(v, this); };
   if ($('#l-tirar')) $('#l-tirar').onclick = function () { mandar(0, this); };
 }
+var kpiSel = '', KPI_HOJE = null;   // '' = mês atual (acompanha a virada do mês)
+function mesKpi() { return kpiSel || mesDe(isoHoje()); }
+function mostrarNavKpi() {
+  var m = mesKpi(), ms = []; for (var i = -6; i <= 12; i++) ms.push(somaMes(mesDe(isoHoje()), i));
+  if (ms.indexOf(m) < 0) ms.push(m);
+  $('#kpi-mes').innerHTML = opcoes(ms.sort().map(function (x) { return { v: x, t: nomeMes(x) }; }), m);
+}
+function trocarKpi(m) { kpiSel = m === mesDe(isoHoje()) ? '' : m; carregarKpis(); }
+function carregarKpis() {
+  var m = mesKpi(), k = JSON.stringify(['resumoMes', m, '']), v = MEM[k], g = geracao;
+  mostrarNavKpi();
+  if (v) { mostrarKpis(JSON.parse(v)); return; }   // qualquer gravação esvazia a memória
+  var quieto = KPI_HOJE && KPI_HOJE.mes === m;   // mês atual: fica o que já está na tela enquanto atualiza
+  if (quieto) mostrarKpis(KPI_HOJE); else $('#kpis').innerHTML = '<div class="carregando">Carregando…</div>';
+  api('resumoMes', m, '').then(function (r) { if (g === geracao) MEM[k] = JSON.stringify(r); mostrarKpis(r); }).catch(function (e) {
+    if (quieto) return;
+    erro(e); if (mesKpi() !== m) return;
+    if (KPI_HOJE) { kpiSel = ''; mostrarKpis(KPI_HOJE); } else $('#kpis').innerHTML = '<div class="dica">Não consegui carregar este mês.</div>';
+  });
+}
+$$('#kpi-nav button').forEach(function (b) { b.onclick = function () { if (D) trocarKpi(somaMes(mesKpi(), +b.dataset.d)); }; });
+$('#kpi-mes').onchange = function () { trocarKpi(this.value); };
 function mostrarKpis(r) {
   if (r && r.limites) LIM = r.limites;
-  if (!r || r.mes !== mesDe(isoHoje())) return;
+  mostrarNavKpi();
+  if (r && r.mes === mesDe(isoHoje())) KPI_HOJE = r;
+  if (!r || r.mes !== mesKpi()) return;
   var num = function (v) { return brl(v).replace(/R\$\s*/, ''); };
   var linha = function (nome, x, cls) { var s = Math.round(x.sobra * 100) / 100 || 0;
     return '<tr class="' + cls + '"><td>' + esc(nome) + '</td><td>' + num(x.receitas) + '</td><td>' + num(x.despesas) + '</td><td class="' + (s < 0 ? 'neg' : 'pos') + '">' + num(s) + '</td></tr>'; };
   var pp = r.porPessoa || [];
-  $('#kpis').innerHTML = '<table><tr><th>' + nomeMes(r.mes).split(' ')[0] + '</th><th>Ganho</th><th>Gasto</th><th>Sobra</th></tr>' +
+  $('#kpis').innerHTML = '<table><tr><th></th><th>Ganho</th><th>Gasto</th><th>Sobra</th></tr>' +
     pp.map(function (x) { return linha(x.pessoa, x, ''); }).join('') + linha('Total', r.totais, pp.length ? 'total' : '') + '</table>' +
     (r.entreNos || r.outraConta || r.totais.aportes ? '<div class="dica" style="margin-top:6px;font-size:12px">' + [
       r.totais.aportes ? 'A sobra já desconta o que foi aplicado.' : '',
@@ -981,7 +1009,7 @@ function gravar() {
     if (r.repetido && mudou) toast('⚠ Este lançamento já tinha chegado à planilha, sem a sua mudança. Corrija pelo Extrato.', 9000);
     else toast('✔ Salvo em ' + r.onde + (r.aPagar ? ' · a pagar (veja em Contas)' : r.aReceber ? ' · a receber (confirme em Contas)' : '') + (avisoLimite(r.limite) ? '\n' + avisoLimite(r.limite) : ''), avisoLimite(r.limite) ? 8000 : 3500);
     if (r.aPagar) api('alertaContas').then(mostrarBadge);
-    mostrarKpis(r.resumo); fecharForm(f);
+    mostrarKpis(r.resumo); if (kpiSel) carregarKpis(); fecharForm(f);
   }).catch(function (e) { falhouSalvar(e, f); });
 }
 
