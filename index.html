@@ -2,12 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-zCOXCwKm2Q9lQVjlSyYUGPN3pVfaU+ewQfH5B1CjkZ4='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-fUJEUN1WvmWefSaiBjsHsJnHiInZljd0W9lCJJCxo7g='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="versao" content="5f88d80750">
+<meta name="versao" content="76c64eda49">
 <title>Finanças</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
@@ -742,7 +742,7 @@ function abrirFila() {
     if (enviando) { toast('Enviando. Aguarde um instante.'); return; }
     var o = f[+b.dataset.abrir].o; fecharModal();
     if (o.mover) { abrirMover({ de: o.de, para: o.para, valor: o.valor, data: o.data, chave: o.chave, igual: JSON.stringify([o.de, o.para, o.valor, o.data]) }); return; }
-    irPara('lancar'); o.daFila = JSON.stringify([o.valor, o.data, o.descricao, o.categoria, o.subcategoria, o.pessoa, o.meio, o.cartao, o.parcelas, o.forma, o.conta]); mostrarForm(o); }; });
+    irPara('lancar'); o.daFila = JSON.stringify([o.valor, o.data, o.descricao, o.categoria, o.subcategoria, o.pessoa, o.meio, o.cartao, o.parcelas, o.forma, o.conta, o.competencia]); mostrarForm(o); }; });
   $$('#modal [data-fora]').forEach(function (b) { b.onclick = function () {
     if (enviando) { toast('Enviando. Aguarde um instante.'); return; }
     if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmar?'; return; }
@@ -761,6 +761,9 @@ function toastAcao(msg, rotulo, acao) {
 function erro(e) { toast('⚠ ' + (e && e.message ? e.message : e), 6000); }
 function isoHoje() { return D ? D.hoje : new Date().toISOString().slice(0, 10); }
 function mesDe(iso) { return iso.slice(0, 7) + '-01'; }
+/** O mês vai do dia 15 ao dia 15 (ou do dia útil anterior, que vem pronto em D.cortes): dali em diante já conta no mês seguinte. */
+function mesQueConta(iso, sub) { var d = +iso.slice(8, 10), corte = (D && D.cortes || {})[iso.slice(0, 7)] || 15; return somaMes(iso, d >= corte || (sub === 'Salário' || sub === 'Vale') && d >= 10 ? 1 : 0); }
+function mesAtual() { return mesQueConta(isoHoje()); }
 function somaMes(iso, n) { var y = +iso.slice(0, 4), m = +iso.slice(5, 7) - 1 + n; var d = new Date(y, m, 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-01'; }
 function nomeMes(iso, curto) { var d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, 1);
   var t = d.toLocaleDateString('pt-BR', curto ? { month: 'short' } : { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); }
@@ -874,13 +877,13 @@ function iniciar() {
   var l = null; if (PWA && !D) { try { l = JSON.parse(guardado('listas') || 'null'); } catch (e) {} }
   if (l && l.pessoa) {
     var h = new Date(); l.hoje = h.getFullYear() + '-' + ('0' + (h.getMonth() + 1)).slice(-2) + '-' + ('0' + h.getDate()).slice(-2);
-    D = l; mesSel = mesDe(D.hoje); fatSel = mesDe(D.hoje); $('#entrada').classList.remove('on'); pronto();
+    D = l; mesSel = fatSel = mesAtual(); $('#entrada').classList.remove('on'); pronto();
   }
   api('dadosIniciais').then(function (d) {
     $('#entrada').classList.remove('on');
     if (PWA && d.pessoa) guardar('listas', JSON.stringify(Object.assign({}, d, { resumo: null, alertaContas: null })));
     if (l && D && d.pessoa) { D = d; tituloTela(); mostrarKpis(d.resumo); mostrarBadge(d.alertaContas); mostrarFila(); enviarFila(); return; }
-    D = d; mesSel = mesDe(d.hoje); fatSel = mesDe(d.hoje);
+    D = d; mesSel = fatSel = mesAtual();
     if (!d.pessoa) return perguntarQuem();
     pronto();
   }).catch(function (e) { if (l && D) { semKpis(); if (e.rede) toast('Sem internet: dá para lançar, e eu envio depois.', 5000); else erro(e); } else if (PWA && guardado('sessao')) telaAviso(e.message, 'Tentar de novo', iniciar); else if (!PWA) erro(e); });
@@ -944,7 +947,7 @@ function perguntarQuem() {
 }
 function pronto() {
   tituloTela(); mostrarFila(); enviarFila();
-  mostrarKpis(D.resumo); mostrarBadge(D.alertaContas); ctaSel = mesDe(D.hoje); if (telaAtual() === 'inicio') carregarPartes();
+  mostrarKpis(D.resumo); mostrarBadge(D.alertaContas); ctaSel = mesAtual(); if (telaAtual() === 'inicio') carregarPartes();
   $('#imp-cartao').innerHTML = opcoes(D.cartoes.map(function (k) { return k.nome; }));
   var ms = []; for (var i = -3; i <= 2; i++) ms.push({ v: somaMes(mesDe(D.hoje), i), t: nomeMes(somaMes(mesDe(D.hoje), i)) });
   $('#imp-mes').innerHTML = opcoes(ms, somaMes(mesDe(D.hoje), 1));
@@ -958,8 +961,8 @@ function textoLimite(gasto, limite) {
   return d < 0 ? 'passou ' + brl(-d) + ' do limite de ' + brl(limite) : d === 0 ? 'chegou ao limite de ' + brl(limite) : 'restam ' + brl(d) + ' de ' + brl(limite);
 }
 /** Aviso ao salvar; vazio quando está folgado. */
-function avisoLimite(l) { return l && nivelLimite(l.gasto, l.limite) ? '⚠ ' + l.categoria + (l.mes === mesDe(isoHoje()) ? '' : ' em ' + nomeMes(l.mes).toLowerCase()) + ': ' + textoLimite(l.gasto, l.limite) : ''; }
-function temLimite(mes, pessoa) { return !pessoa && mes >= mesDe(isoHoje()); }   // só faz sentido na visão da casa toda, do mês atual em diante
+function avisoLimite(l) { return l && nivelLimite(l.gasto, l.limite) ? '⚠ ' + l.categoria + (l.mes === mesAtual() ? '' : ' em ' + nomeMes(l.mes).toLowerCase()) + ': ' + textoLimite(l.gasto, l.limite) : ''; }
+function temLimite(mes, pessoa) { return !pessoa && mes >= mesAtual(); }   // só faz sentido na visão da casa toda, do mês atual em diante
 function abrirLimite(nome) {
   var atual = LIM[nome];
   abrirModal('<h2>Limite de ' + esc(nome) + '</h2><p class="dica" style="margin-top:0">Vale para a casa toda, todo mês. O app avisa quando chegar a 80% e a 100%.</p>' +
@@ -974,13 +977,13 @@ function abrirLimite(nome) {
   if ($('#l-tirar')) $('#l-tirar').onclick = function () { mandar(0, this); };
 }
 var kpiSel = '', KPI_HOJE = null;   // '' = mês atual (acompanha a virada do mês)
-function mesKpi() { return kpiSel || mesDe(isoHoje()); }
+function mesKpi() { return kpiSel || mesAtual(); }
 function mostrarNavKpi() {
-  var m = mesKpi(), ms = []; for (var i = -6; i <= 12; i++) ms.push(somaMes(mesDe(isoHoje()), i));
+  var m = mesKpi(), ms = []; for (var i = -6; i <= 12; i++) ms.push(somaMes(mesAtual(), i));
   if (ms.indexOf(m) < 0) ms.push(m);
   $('#kpi-mes').innerHTML = opcoes(ms.sort().map(function (x) { return { v: x, t: nomeMes(x) }; }), m);
 }
-function trocarKpi(m) { kpiSel = m === mesDe(isoHoje()) ? '' : m; carregarKpis(); }
+function trocarKpi(m) { kpiSel = m === mesAtual() ? '' : m; carregarKpis(); }
 function carregarKpis() {
   var m = mesKpi(), k = JSON.stringify(['resumoMes', m, '']), v = MEM[k], g = geracao;
   mostrarNavKpi();
@@ -995,11 +998,11 @@ function carregarKpis() {
 }
 $$('#kpi-nav button').forEach(function (b) { b.onclick = function () { if (D) trocarKpi(somaMes(mesKpi(), +b.dataset.d)); }; });
 $('#kpi-mes').onchange = function () { trocarKpi(this.value); };
-function nomeSobra(mes, v) { var fut = mes >= mesDe(isoHoje()); return v < 0 ? fut ? 'Falta no mês' : 'Faltou no mês' : fut ? 'Sobra no mês' : 'Sobrou no mês'; }
+function nomeSobra(mes, v) { var fut = mes >= mesAtual(); return v < 0 ? fut ? 'Falta no mês' : 'Faltou no mês' : fut ? 'Sobra no mês' : 'Sobrou no mês'; }
 function mostrarKpis(r) {
   if (r && r.limites) LIM = r.limites;
   mostrarNavKpi();
-  if (r && r.mes === mesDe(isoHoje())) KPI_HOJE = r;
+  if (r && r.mes === mesAtual()) KPI_HOJE = r;
   if (!r || r.mes !== mesKpi()) return;
   var t = r.totais;
   $('#ini-mes').innerHTML = '<button type="button" class="heroi"><small>' + nomeSobra(r.mes, t.sobra) + '</small><b class="grande">' + brl(t.sobra) + '</b><div class="tres">' +
@@ -1185,7 +1188,7 @@ function dataFalada(iso) { var d = Math.round((new Date(iso + 'T12:00') - new Da
 function mostrarForm(r) {
   var nova = F !== r; if (nova) FA = {};
   F = r; var el = $('#form'); el.style.display = 'block'; $('#t-lancar').classList.add('conferindo');
-  if (F.tipo !== 'Receita') { F.competencia = ''; F.compManual = false; }
+  if (F.tipo === 'Despesa' && F.meio === 'Cartão') { F.competencia = ''; F.compManual = false; }   // cartão segue o fechamento da fatura
   else if (!F.compManual || !F.competencia) F.competencia = compSugerida();
   if (!F.contaManual && !(F.conta && F.contaDita)) F.conta = (D.contaPadrao || {})[F.pessoa] || (D.contaPadrao || {})[D.pessoa] || '';
   var cats = D.categorias.filter(function (c) {
@@ -1225,8 +1228,7 @@ function mostrarForm(r) {
     linha('quem', 'Quando e quem', dataFalada(F.data) + ' · ' + F.pessoa,
       '<div class="grade2"><div><label for="f-data">Data</label><input id="f-data" type="date" value="' + esc(F.data) + '"></div>' +
       '<div><label for="f-pessoa">Pessoa</label><select id="f-pessoa">' + opcoes(D.pessoas, F.pessoa) + '</select></div></div>') +
-    (F.tipo === 'Receita' ? linha('comp', 'Conta no mês de', nomeMes(F.competencia), '<select id="f-comp" aria-label="Conta no mês de">' + opcoes([-1, 0, 1, 2].map(function (n) {
-      return somaMes(F.data || isoHoje(), n); }).concat(F.competencia).filter(function (m, i, l) { return l.indexOf(m) === i; }).sort().map(function (m) { return { v: m, t: nomeMes(m) }; }), F.competencia) + '</select>') : '') +
+    (!cartao ? linha('comp', 'Entra no mês de', nomeMes(F.competencia), '<select id="f-comp" aria-label="Entra no mês de">' + mesesPerto(F.data || isoHoje(), F.competencia) + '</select>') : '') +
     (cartao && F.parcelas > 1 && F.valor ? '<div class="aviso">' + F.parcelas + 'x de ' + brlV(F.valor / F.parcelas) +
       ' · cada parcela entra como prevista na sua fatura e é confirmada quando a fatura for importada.</div>' : '') +
     (desp && F.meio !== 'Cartão' ? '<label class="interruptor"><span>' + (F.pago ? '<b>Já paguei</b>' : '<b>A pagar</b> · entra em Contas') +
@@ -1241,9 +1243,10 @@ function mostrarForm(r) {
 }
 /** Receita e aplicação têm uma escolha a mais: o app precisa dela para o mês do salário e o saldo da aplicação. */
 function nomeSub(tipo) { return tipo === 'Receita' ? 'Tipo de receita' : 'Qual aplicação'; }
-/* mês que a receita paga: salário e vale do dia 10 em diante pagam o mês seguinte */
-function compSugerida() {
-  return somaMes(F.data || isoHoje(), (F.subcategoria === 'Salário' || F.subcategoria === 'Vale') && +(F.data || isoHoje()).slice(8, 10) >= 10 ? 1 : 0);
+/* mês em que conta: a pessoa pode trocar */
+function compSugerida() { return mesQueConta(F.data || isoHoje(), F.subcategoria); }
+function mesesPerto(data, sel) {
+  return opcoes([-1, 0, 1, 2].map(function (n) { return somaMes(data, n); }).concat(sel).filter(function (m, i, l) { return l.indexOf(m) === i; }).sort().map(function (m) { return { v: m, t: nomeMes(m) }; }), sel);
 }
 function lerForm() {
   F.valor = Number(String($('#f-valor').value).replace(/\./g, '').replace(',', '.')) || null;
@@ -1270,7 +1273,7 @@ function ligarForm() {
   if ($('#f-comp')) {
     $('#f-comp').onchange = function () { F.compManual = true; lerForm(); };
     var refaz = function () { lerForm(); mostrarForm(F); };
-    $('#f-sub').onchange = refaz; $('#f-data').onchange = refaz;
+    if ($('#f-sub')) $('#f-sub').onchange = refaz; $('#f-data').onchange = refaz;
   }
   if ($('#f-pago')) $('#f-pago').onchange = function () { lerForm(); mostrarForm(F); };
   if ($('#f-forma')) $('#f-forma').onchange = function () { lerForm(); F.pago = NA_HORA.indexOf(F.forma) >= 0; F.formaAdivinhada = false; mostrarForm(F); };
@@ -1330,7 +1333,7 @@ function gravar() {
   var f = F; f.chave = f.chave || aleatorio().slice(0, 16);
   api('salvarLancamento', f).then(function (r) {
     tirarDaFila(f.chave); if (r.aprendeu) lembrarAqui(f);
-    var mudou = f.daFila && f.daFila !== JSON.stringify([f.valor, f.data, f.descricao, f.categoria, f.subcategoria, f.pessoa, f.meio, f.cartao, f.parcelas, f.forma, f.conta]);
+    var mudou = f.daFila && f.daFila !== JSON.stringify([f.valor, f.data, f.descricao, f.categoria, f.subcategoria, f.pessoa, f.meio, f.cartao, f.parcelas, f.forma, f.conta, f.competencia]);
     if (r.repetido && mudou) toast('⚠ Este lançamento já tinha chegado à planilha, sem a sua mudança. Corrija pelo Extrato.', 9000);
     else toast('✔ Salvo em ' + r.onde + (r.aPagar ? ' · a pagar (veja em Contas)' : r.aReceber ? ' · a receber (confirme em Contas)' : '') + (r.aprendeu ? '\nVou lembrar: ' + f.aprender.charAt(0).toUpperCase() + f.aprender.slice(1).toLowerCase() + ' → ' + f.categoria : '') + (avisoLimite(r.limite) ? '\n' + avisoLimite(r.limite) : ''), avisoLimite(r.limite) ? 8000 : r.aprendeu ? 5000 : 3500);
     if (r.aPagar) api('alertaContas').then(mostrarBadge);
@@ -1347,7 +1350,7 @@ $('#mes-voltar').onclick = function () { history.back(); };
 window.addEventListener('popstate', function () {   // vem antes dos outros: com algo por cima do Mês, quem fecha é ele
   if (!MESV || DET || EXT || CAD) return;
   if ($('#modal').classList.contains('on')) { fecharModal(); history.pushState({ mes: 1 }, ''); return; }
-  MESV = false; kpiSel = mesSel === mesDe(isoHoje()) ? '' : mesSel; mostrarTela('inicio'); carregarInicio();
+  MESV = false; kpiSel = mesSel === mesAtual() ? '' : mesSel; mostrarTela('inicio'); carregarInicio();
 });
 function botoesPessoa() {
   var ops = [{ v: '', t: 'Todos' }].concat(D.pessoas.map(function (p) { return { v: p, t: p === 'Casal' ? 'Só do casal' : p }; }));
@@ -1384,7 +1387,7 @@ function carregarMes() {
       (r.pessoa ? '' : '<div class="card"><h2>Por pessoa</h2>' + (r.entreNos ? '<div class="dica" style="margin:-6px 0 4px">com as transferências entre vocês</div>' : '') + Object.keys(r.pessoas).filter(function (p) { return r.pessoas[p].receitas || r.pessoas[p].despesas; }).map(function (p) {
         var x = r.pessoas[p]; return '<div class="item"><div class="meio"><b>' + esc(p) + '</b><small>entrou ' + brl(x.receitas) + '</small></div><div class="v">' + brl(x.despesas) + '</div></div>';
       }).join('') + '</div>');
-    var prox = r.mes === mesDe(D.hoje);
+    var prox = r.mes === mesAtual();
     if (prox) h += '<div class="card"><div class="cab"><h2>Próximos meses</h2>' + ajuda(['O que já está comprometido: parcelas, contas fixas e previstos.', 'Gastos do dia a dia e salários ainda não lançados não entram.']) + '</div><div id="prox-corpo"></div></div>';
     $('#mes-corpo').innerHTML = h;
     if (prox) carregarProximos();
@@ -1757,7 +1760,7 @@ function carregarExtrato() {
   $('#lan-busca').style.display = lanModo === 'busca' ? 'flex' : 'none';
   if (lanModo === 'recentes') return carregarUltimos();
   if (lanModo === 'busca') return carregarBusca();
-  lanSel = lanSel || mesDe(D.hoje); $('#lan-nome').textContent = nomeMes(lanSel).replace(' de ', ' '); LAN = null;
+  lanSel = lanSel || mesAtual(); $('#lan-nome').textContent = nomeMes(lanSel).replace(' de ', ' '); LAN = null;
   verApi('#ult-corpo', ['lancamentosMes', lanSel], function (r) { if (r.mes !== lanSel || lanModo !== 'mes') return; LAN = r; mostrarLancamentos(); });
 }
 /** Uma linha de lançamento (Extrato e detalhe). o = {valor, inteiro, semCat, comTipo} */
@@ -1815,7 +1818,8 @@ function editarItem(x, depois) {
     '<label>Valor (R$)</label><input id="e-valor" class="valor-in" inputmode="decimal" value="' + String(x.valor.toFixed(2)).replace('.', ',') + '">' +
     '<label>Descrição (opcional)</label><input id="e-desc" value="' + esc(x.descricao) + '">' +
     '<label>Categoria</label><select id="e-cat">' + opcoes(cats, x.categoria) + '</select><div id="e-subs"></div>' +
-    '<div class="grade2"><div><label>' + (x.tipo === 'Receita' && x.semDia ? 'Mês que ela paga' : 'Data') + '</label><input id="e-data" type="date" value="' + esc(x.data) + '"></div><div><label>Pessoa</label><select id="e-pessoa">' + opcoes(D.pessoas, x.pessoa) + '</select></div></div>' +
+    '<div class="grade2"><div><label for="e-data">Data</label><input id="e-data" type="date" value="' + esc(x.data) + '"></div><div><label>Pessoa</label><select id="e-pessoa">' + opcoes(D.pessoas, x.pessoa) + '</select></div></div>' +
+    (x.comp ? '<label for="e-comp">Entra no mês de</label><select id="e-comp">' + mesesPerto(x.data, x.comp) + '</select>' : '') +
     (x.aba === 'Lançamentos' && x.conta !== undefined ? '<label for="e-conta">Conta</label><select id="e-conta">' + opcoes(comAtual(D.contas || [], x.conta), x.conta, x.conta ? undefined : '—') + '</select>' : '') +
     '<div class="linha" style="margin-top:16px"><button class="btn perigo" id="e-apagar">Apagar</button><button class="btn sec" id="e-fechar">Fechar</button><button class="btn larg" id="e-salvar">Salvar</button></div>');
   var subE = function () {   // só receita e aplicação têm a segunda escolha
@@ -1823,10 +1827,11 @@ function editarItem(x, depois) {
     $('#e-subs').innerHTML = c !== 'Receitas' && c !== 'Investimentos' ? '' : '<label>' + nomeSub(c === 'Receitas' ? 'Receita' : '') + '</label><select id="e-sub">' + opcoes(comAtual(subsDe(c), sub), sub, '—') + '</select>';
   };
   if (!mov) { $('#e-cat').onchange = subE; subE(); }
+  if ($('#e-comp')) $('#e-data').onchange = function () { if (this.value) $('#e-comp').innerHTML = mesesPerto(this.value, mesQueConta(this.value, $('#e-sub') ? $('#e-sub').value : '')); };
   $('#e-fechar').onclick = fecharModal;
   $('#e-salvar').onclick = function () {
     var v = numero($('#e-valor').value); if (!(v > 0)) { toast('Informe o valor.'); return; }
-    var o = mov ? { data: $('#e-data').value, tipo: x.tipo, pessoa: x.pessoa, valor: v } : { conta: $('#e-conta') ? $('#e-conta').value : '', data: $('#e-data').value, tipo: $('#e-tipo') ? $('#e-tipo').value : 'Despesa', pessoa: $('#e-pessoa').value, categoria: $('#e-cat').value,
+    var o = mov ? { data: $('#e-data').value, tipo: x.tipo, pessoa: x.pessoa, valor: v } : { conta: $('#e-conta') ? $('#e-conta').value : '', competencia: $('#e-comp') ? $('#e-comp').value : '', data: $('#e-data').value, tipo: $('#e-tipo') ? $('#e-tipo').value : 'Despesa', pessoa: $('#e-pessoa').value, categoria: $('#e-cat').value,
               subcategoria: $('#e-sub') ? $('#e-sub').value : $('#e-cat').value === x.categoria ? x.subcategoria : '', descricao: $('#e-desc').value.trim(), valor: v };
     this.disabled = true;
     api('editar', x.id, o).then(function () { fecharModal(); toast('✔ Alterado'); depois(); }).catch(erro);

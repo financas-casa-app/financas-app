@@ -1,5 +1,5 @@
 // Guarda só as telas (nunca dados). Busca a versão nova na internet e usa a guardada quando está sem conexão.
-const CACHE = 'financas-telas-5f88d80750';
+const CACHE = 'financas-telas-76c64eda49';
 const TELAS = ['./', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(TELAS))); });
 self.addEventListener('activate', e => e.waitUntil(
