@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-47i3my2hwOSxr1s9/wfyby5e+K8QfTqk76Hx1pxTHM0='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-w+h6WKPg1kH8t0mn2/CezME7phis6ueQyPXYRq2tnck='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
@@ -1250,7 +1250,7 @@ $$('#t-cartoes .mesnav button').forEach(function (b) { b.onclick = function () {
 function tagOrigem(o, s) {
   if (s === 'Previsto') return '<span class="tag prev">previsto</span>';
   if (o === 'App') return '<span class="tag app">app</span>';
-  if (o === 'App+Fatura') return '<span class="tag app">app ✔ fatura</span>';
+  if (o === 'App+Fatura') return '<span class="tag app">✔ fatura</span>';
   return '';
 }
 var CORES_CARTAO = ['#6b3fb5', '#0e6f7a', '#a8482a', '#2f62bd', '#8f3a72', '#47682a'];
@@ -1292,17 +1292,32 @@ function mostrarImport() {
     '<div class="dica" style="margin:-4px 0 6px">' + esc(p.resumo) + '</div>' +
     p.linhas.map(function (l, i) {
       var sem = l.situacao === 'SEM CATEGORIA' && !l.categoria, apagada = l.situacao === 'IGNORAR' || l.situacao === 'JÁ GRAVADA' || l.categoria === 'IGNORAR';
-      var tag = { 'CASOU COM APP': '<span class="tag app">casou com o app</span>', 'JÁ GRAVADA': '<span class="tag prev">já gravada</span>',
+      var tag = { 'CASOU COM APP': '<span class="tag app">casou com o app</span>', 'JÁ GRAVADA': '<span class="tag prev">já gravada</span>', 'JÁ PREVISTA': '<span class="tag app">já estava na planilha</span>',
                   'IGNORAR': '<span class="tag prev">ignorada</span>', 'SEM CATEGORIA': '<span class="tag amar">escolha a categoria</span>' }[l.situacao] || '';
       return '<div class="imp-linha' + (sem ? ' sem' : '') + '"><div class="t"><span class="' + (apagada ? 'riscado' : '') + '">' + esc(l.desc) +
-        (l.parcAtual ? ' <small>(' + l.parcAtual + '/' + l.parcTotal + ')</small>' : '') + ' ' + tag + '<br><small class="dica">' + dataBR(l.data) + '</small></span><b>' + brl(l.valor) + '</b></div>' +
-        (l.situacao === 'JÁ GRAVADA' || l.situacao === 'CASOU COM APP' ? '' :
+        (l.parcAtual ? ' <small>(' + l.parcAtual + '/' + l.parcTotal + ')</small>' : '') + ' ' + tag + '<br><small class="dica">' + dataBR(l.data) + (l.situacao === 'JÁ PREVISTA' ? ' · como ' + esc(l.naPlanilha) + ' · não duplica' : '') + '</small></span><b>' + brl(l.valor) + '</b></div>' +
+        (l.situacao === 'JÁ GRAVADA' || l.situacao === 'CASOU COM APP' ? '' : l.situacao === 'JÁ PREVISTA' ? '<button class="btn sec" style="padding:6px 12px;font-size:13px;margin-top:6px" data-o="' + i + '">é outra compra</button>' :
           '<div class="grade2"><select data-c="' + i + '">' + opcoes(cats, l.categoria, 'categoria…') + '</select><select data-s="' + i + '">' +
           opcoes(subsDe(l.categoria), l.sub, '—') + '</select></div>') + '</div>';
-    }).join('') +
+    }).join('') + sobras() +
     '<button class="btn larg" id="imp-gravar" style="margin-top:12px">Gravar fatura</button>';
+  function sobras() {   // previsões do mês que a fatura não trouxe
+    var usadas = {}; p.linhas.forEach(function (l) { if (l.situacao === 'JÁ PREVISTA') usadas[l.idApp] = 1; });
+    var s = (p.naPlanilha || []).filter(function (a) { return !usadas[a.id]; });
+    return !s.length ? '' : '<div class="aviso" style="margin-top:12px"><b>Previsões deste mês que não vieram na fatura</b><br>Se uma delas for uma compra acima com outro valor, apague a previsão para não contar duas vezes. Se a fatura ainda não fechou, pode deixar.' +
+      s.map(function (a) { return '<div class="imp-linha"><div class="t"><span>' + esc(a.desc) + (a.parc ? ' <small>(parcela ' + a.parc + ')</small>' : '') + '</span><b>' + brl(a.valor) + '</b></div><button class="btn sec" style="padding:6px 12px;font-size:13px;margin-top:6px" data-x="' + esc(a.id) + '">apagar previsão</button></div>'; }).join('') + '</div>';
+  }
+  $$('#imp-res [data-o]').forEach(function (b) { b.onclick = function () { var l = p.linhas[+b.dataset.o]; for (var k in l.outra) l[k] = l.outra[k]; l.idApp = ''; mostrarImport(); }; });
+  $$('#imp-res [data-x]').forEach(function (b) { b.onclick = function () {
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmar: apagar?'; return; }
+    var id = b.dataset.x; b.disabled = true;
+    api('apagar', id).then(function () {
+      var era = p.naPlanilha; p.naPlanilha = era.filter(function (a) { return a.id !== id; }); mostrarImport();
+      toastAcao('Previsão apagada', 'Desfazer', function () { api('desfazerApagar', id).then(function () { p.naPlanilha = era; if (IMP && IMP.p === p) mostrarImport(); toast('✔ Voltou'); }).catch(erro); });
+    }).catch(function (e) { b.disabled = false; erro(e); });
+  }; });
   $$('#imp-res [data-c]').forEach(function (s) { s.onchange = function () { var l = p.linhas[+s.dataset.c]; l.categoria = s.value; l.sub = '';
-    if (l.situacao === 'SEM CATEGORIA' && s.value) { l.situacao = s.value === 'IGNORAR' ? 'IGNORAR' : 'OK (manual)'; } mostrarImport(); }; });
+    l.situacao = !s.value ? 'SEM CATEGORIA' : s.value === 'IGNORAR' ? 'IGNORAR' : 'OK (manual)'; mostrarImport(); }; });
   $$('#imp-res [data-s]').forEach(function (s) { s.onchange = function () { p.linhas[+s.dataset.s].sub = s.value; }; });
   $('#imp-gravar').onclick = function () {
     var falta = p.linhas.filter(function (l) { return l.situacao === 'SEM CATEGORIA' && !l.categoria; }).length;
