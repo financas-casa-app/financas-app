@@ -2,12 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-fUJEUN1WvmWefSaiBjsHsJnHiInZljd0W9lCJJCxo7g='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-Jhx4e7sqgIZp88rH1jfxD29zpdPA+Doc8KXxNGMDIGM='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="versao" content="76c64eda49">
+<meta name="versao" content="14ca6c2a83">
 <title>Finanças</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
@@ -826,15 +826,18 @@ document.addEventListener('click', function (e) {
 document.addEventListener('keydown', function (e) {   // linhas tocáveis também pelo teclado
   if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('role') === 'button') { e.preventDefault(); e.target.click(); }
 });
-/** Folha de filtros. grupos = [{t: título, v: escolhido, ops: [[valor, texto]…], usa: função(valor)}] */
+/** Folha de filtros. grupos = [{t: título, v: escolhido, ops: [[valor, texto]…], usa: função(valor)}]. Com varios: true, v é uma lista e dá para marcar mais de um; '' (Todas) desmarca o resto. */
 function abrirFiltro(grupos, depois) {
-  abrirModal('<h2>Filtrar</h2>' + grupos.map(function (g, i) { return (g.t ? '<label>' + g.t + '</label>' : '') + '<div class="chips solto" style="margin-top:8px">' + g.ops.map(function (o) {
-    return '<button data-g="' + i + '" data-v="' + esc(o[0]) + '" aria-pressed="' + (o[0] === g.v) + '"' + (o[0] === g.v ? ' class="on"' : '') + '>' + esc(o[1]) + '</button>'; }).join('') + '</div>'; }).join('') +
+  var ligado = function (g, v) { return g.varios ? (v ? g.v.indexOf(v) >= 0 : !g.v.length) : v === g.v; };
+  abrirModal('<h2>Filtrar</h2>' + grupos.map(function (g, i) { return (g.t ? '<label>' + g.t + (g.varios ? ' <span style="font-weight:400">(pode marcar mais de uma)</span>' : '') + '</label>' : '') + '<div class="chips solto" style="margin-top:8px">' + g.ops.map(function (o) {
+    return '<button data-g="' + i + '" data-v="' + esc(o[0]) + '" aria-pressed="' + ligado(g, o[0]) + '"' + (ligado(g, o[0]) ? ' class="on"' : '') + '>' + esc(o[1]) + '</button>'; }).join('') + '</div>'; }).join('') +
     '<button class="btn larg" id="fil-ok" style="margin-top:22px">Ver</button>');
   $('#fil-ok').onclick = fecharModal;
   $$('#modal [data-g]').forEach(function (b) { b.onclick = function () {
-    $$('#modal [data-g="' + b.dataset.g + '"]').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
-    grupos[+b.dataset.g].usa(b.dataset.v); depois(); if (grupos.length === 1) fecharModal(); }; });
+    var g = grupos[+b.dataset.g], v = b.dataset.v;
+    g.v = !g.varios ? v : !v ? [] : g.v.indexOf(v) >= 0 ? g.v.filter(function (x) { return x !== v; }) : g.v.concat(v);
+    $$('#modal [data-g="' + b.dataset.g + '"]').forEach(function (x) { var on = ligado(g, x.dataset.v); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    g.usa(g.v); depois(); if (grupos.length === 1) fecharModal(); }; });
 }
 /** Faixa que lembra o filtro ligado; vazia sem filtro. */
 function filtrando(partes) { partes = partes.filter(Boolean); return partes.length ? '<div class="filtrando"><span>Só <b>' + esc(partes.join(' · ')) + '</b></span><button type="button" class="leva" data-limpar="1">Limpar</button></div>' : ''; }
@@ -861,8 +864,7 @@ function recarregarTela() {
   if (f) f(); else if (t === 'cadastros' && CAD) mostrarCad();
 }
 $$('nav button').forEach(function (b) { b.onclick = function () {
-  var t = b.dataset.t, ja = telaAtual() === t; if (!ja || t !== 'lancar') irPara(t);
-  if (t === 'lancar') ouvirJa();
+  var t = b.dataset.t; if (telaAtual() !== t || t !== 'lancar') irPara(t);   // em Lançar, o microfone só liga quando a pessoa toca nele
 }; });
 function pintarOlho() { $('#olho').setAttribute('aria-pressed', oculto); $('#olho').setAttribute('aria-label', oculto ? 'Mostrar os valores' : 'Esconder os valores'); }
 $('#olho').onclick = function () { oculto = !oculto; guardar('oculto', oculto ? '1' : ''); pintarOlho(); if (DET) DET.mudou = true; recarregarTela(); };
@@ -1049,7 +1051,7 @@ function mostrarProximas() {
     (mais > 0 ? '<div class="dica" style="margin:4px 0 8px">e mais ' + mais + (mais === 1 ? ' vencida' : ' vencidas') + '</div>' : '');
   $$('#ini-contas [data-a]').forEach(function (b) { b.onclick = function () { tocarAberto(PROX.itens[+b.dataset.a]); }; });
 }
-$('#ini-todas').onclick = function () { ctaModo = 'aberto'; abeLado = ''; abePes = ''; irPara('contas'); };
+$('#ini-todas').onclick = function () { ctaModo = 'aberto'; abeLado = ''; ctaPes = ''; ctaConta = []; irPara('contas'); };
 
 /* ================================================================ voz */
 // O Google pode bloquear o microfone dentro da página do Apps Script. Nesse caso o botão azul abre o teclado
@@ -1084,14 +1086,6 @@ $('#mic').onclick = function () {
 function soltarMic() { rec = null; ouvindo = false; $('#mic').classList.remove('ouvindo'); if (!micBloqueado) $('#mic-dica').textContent = DICA_MIC; }
 /** Para de ouvir e descarta: a pessoa saiu da tela ou resolveu digitar. */
 function pararMic() { var r = rec; if (!r) return; soltarMic(); try { r.abort(); } catch (e) {} }
-/** Toque no microfone da barra: já começa a ouvir, se não houver nada em andamento. Tocar de novo termina a fala. */
-var ULTIMA = '';   // última frase já entendida: não conta como texto por enviar
-function ouvirJa() {
-  if (!D || !D.pessoa || !PWA || micBloqueado || F) return;
-  if (rec) { rec.stop(); return; }
-  var t = $('#frase').value.trim(); if (t && t !== ULTIMA) return;
-  $('#mic').onclick();
-}
 $('#frase').addEventListener('focus', pararMic);
 document.addEventListener('visibilitychange', function () { if (document.hidden) pararMic(); });
 function bloquearMic() {
@@ -1129,7 +1123,7 @@ function lerFrase() {
 }
 function entender() {
   clearTimeout(esperaFala); pararMic();
-  var r = lerFrase(); if (!r) return; ULTIMA = $('#frase').value.trim();
+  var r = lerFrase(); if (!r) return;
   if (modoTeclado) { modoTeclado = false; $('#mic-dica').innerHTML = DICA_TECLADO; }
   $('#frase').blur();
   if (r.mover) { abrirMover({ de: r.mover.de, para: r.mover.para, valor: r.valor, data: r.data }); return; }
@@ -1476,7 +1470,18 @@ function textoVenc(x) {
   if (x.dias === 1) return 'vence amanhã';
   return 'vence ' + dataBR(x.vencimento) + (x.dias <= 3 ? ' (em ' + x.dias + ' dias)' : '');
 }
-var ctaModo = 'mes', ABE = null, abeN = 1, abeLado = '', abePes = '';
+var ctaModo = 'mes', ABE = null, abeN = 1, abeLado = '';
+var ctaPes = '', ctaConta = [], SEM_CONTA = '?';   // pessoa e contas escolhidas (lista vazia = todas): valem em Por mês e em Em aberto
+/** O item passa pelos filtros de pessoa e conta? As contas do casal aparecem inteiras para os dois. */
+function passaFiltro(x) { return (!ctaPes || x.pessoa === ctaPes || x.pessoa === 'Casal') && (!ctaConta.length || ctaConta.indexOf(x.conta || SEM_CONTA) >= 0); }
+function nomeFiltroConta() { return ctaConta.map(function (c) { return c === SEM_CONTA ? 'Sem conta' : c; }).join(' + '); }
+function temCasal(itens) { return !!ctaPes && itens.some(function (x) { return x.pessoa === 'Casal'; }); }
+var DICA_CASAL = ' As contas do casal aparecem inteiras para os dois.';
+function gruposPessoaConta(itens) {
+  var cs = (D.contas || []).slice(); itens.map(function (x) { return x.conta || SEM_CONTA; }).concat(ctaConta).forEach(function (c) { if (cs.indexOf(c) < 0) cs.push(c); });
+  return [{ t: 'De quem', v: ctaPes, ops: [['', 'Todos']].concat(D.pessoas.filter(function (p) { return p !== 'Casal'; }).map(function (p) { return [p, p]; })), usa: function (v) { ctaPes = v; } },
+    { t: 'Conta', varios: true, v: ctaConta, ops: [['', 'Todas']].concat(cs.map(function (c) { return [c, c === SEM_CONTA ? 'Sem conta' : c]; })), usa: function (v) { ctaConta = v; } }];
+}
 $$('#cta-modo button').forEach(function (b) { b.onclick = function () { ctaModo = b.dataset.v; carregarContas(); }; });
 function carregarContas() {
   marcarSeg('#cta-modo', ctaModo); $('#cta-filtrar').textContent = 'Filtrar'; $('#cta-nav').style.display = ctaModo === 'mes' ? '' : 'none';
@@ -1505,36 +1510,34 @@ function linhaAberto(x, i) {
 }
 function tocarAberto(x) {
   if (x.id || x.tipo === 'fatura') { abrirConta(x); return; }
-  if (x.fixa && x.mes <= somaMes(mesDe(D.hoje), 1)) { ctaModo = 'mes'; ctaSel = x.mes; ctaForma = ''; irPara('contas'); toast('Abri o mês desta conta fixa: marque por aqui.'); }
+  if (x.fixa && x.mes <= somaMes(mesDe(D.hoje), 1)) { ctaModo = 'mes'; ctaSel = x.mes; ctaForma = []; irPara('contas'); toast('Abri o mês desta conta fixa: marque por aqui.'); }
   else toast(x.fixa ? 'Esta conta fixa poderá ser marcada quando o mês dela chegar.' : 'Digitado direto na planilha, sem ID: marque por lá.');
 }
 $('#cta-filtrar').onclick = function () {
   if (ctaModo === 'aberto') {
-    if (ABE) abrirFiltro([{ t: 'O que mostrar', v: abeLado, ops: [['', 'Tudo'], ['pagar', 'A pagar'], ['receber', 'A receber']], usa: function (v) { abeLado = v; } },
-      { t: 'De quem', v: abePes, ops: [['', 'Todos']].concat(D.pessoas.filter(function (p) { return p !== 'Casal'; }).map(function (p) { return [p, p]; })), usa: function (v) { abePes = v; } }], mostrarAberto);
+    if (ABE) abrirFiltro(gruposPessoaConta(ABE.itens).concat({ t: 'O que mostrar', v: abeLado, ops: [['', 'Tudo'], ['pagar', 'A pagar'], ['receber', 'A receber']], usa: function (v) { abeLado = v; } }), mostrarAberto);
     return;
   }
-  if (!CTA) return; var n = {}; CTA.itens.forEach(function (x) { var f = formaConta(x); n[f] = (n[f] || 0) + 1; }); if (ctaForma && !n[ctaForma]) n[ctaForma] = 0;
-  abrirFiltro([{ t: 'Forma de pagamento', v: ctaForma, ops: [['', 'Todas ' + CTA.itens.length]].concat(Object.keys(n).sort(function (a, b) { return (b === 'Cartão') - (a === 'Cartão') || a.localeCompare(b); }).map(function (f) { return [f, f + ' ' + n[f]]; })),
-    usa: function (v) { ctaForma = v; } }], mostrarContas);
+  if (!CTA) return; var n = {}; CTA.itens.forEach(function (x) { var f = formaConta(x); n[f] = (n[f] || 0) + 1; }); ctaForma.forEach(function (f) { n[f] = n[f] || 0; });
+  abrirFiltro(gruposPessoaConta(CTA.itens.concat(CTA.receitas)).concat({ t: 'Forma de pagamento', varios: true, v: ctaForma, ops: [['', 'Todas']].concat(Object.keys(n).sort(function (a, b) { return (b === 'Cartão') - (a === 'Cartão') || a.localeCompare(b); }).map(function (f) { return [f, f]; })),
+    usa: function (v) { ctaForma = v; } }), mostrarContas);
 };
 function mostrarAberto() {
-  var pes = function (x) { return !abePes || x.pessoa === abePes || x.pessoa === 'Casal'; };
-  var doLado = ABE.itens.filter(pes), t = { pagar: 0, receber: 0, atr: 0 }, casal = false;
-  doLado.forEach(function (x) { t[x.lado] += x.valor; if (x.dias < 0 && x.lado === 'pagar') t.atr++; if (x.pessoa === 'Casal') casal = true; });
+  var doLado = ABE.itens.filter(passaFiltro), t = { pagar: 0, receber: 0, atr: 0 };
+  doLado.forEach(function (x) { t[x.lado] += x.valor; if (x.dias < 0 && x.lado === 'pagar') t.atr++; });
   var lista = doLado.filter(function (x) { return !abeLado || x.lado === abeLado; }), grupos = {}, ordem = [];
   lista.forEach(function (x) { var k = x.dias < 0 ? '0' : x.mes; if (!grupos[k]) { grupos[k] = []; ordem.push(k); } grupos[k].push(x); });
   var h = '<div class="heroi"><div class="tres" style="margin-top:0;padding-top:0;border-top:0;grid-template-columns:1fr 1fr"><div><small>↑ A pagar</small><b style="font-size:20px">' + brl(t.pagar) + '</b></div>' +
     '<div><small>↓ A receber</small><b style="font-size:20px">' + brl(t.receber) + '</b></div></div>' +
     '<small style="margin-top:8px">até ' + nomeMes(somaMes(mesDe(D.hoje), abeN)).toLowerCase() + (t.atr ? ' · ⚠ ' + t.atr + (t.atr === 1 ? ' vencida' : ' vencidas') : '') + '</small></div>' +
-    filtrando([abeLado === 'pagar' ? 'a pagar' : abeLado ? 'a receber' : '', abePes]) +
+    filtrando([abeLado === 'pagar' ? 'a pagar' : abeLado ? 'a receber' : '', ctaPes, nomeFiltroConta()]) +
     ordem.sort().map(function (k) {
       return '<div class="card" style="padding:4px 16px 8px"><div class="grupo">' + (k === '0' ? 'Atrasadas' : nomeMes(k)) + '</div>' + grupos[k].map(function (x) { return linhaAberto(x, ABE.itens.indexOf(x)); }).join('') + '</div>'; }).join('') +
-    (lista.length ? '' : '<div class="vazio">Nada em aberto aqui. Tudo em dia!</div>') +
+    (lista.length ? '' : '<div class="vazio">' + (abeLado || ctaPes || ctaConta.length ? 'Nada em aberto com este filtro.' : 'Nada em aberto aqui. Tudo em dia!') + '</div>') +
     '<button class="btn sec larg" id="abe-mais" style="width:100%">' + (abeN < 6 ? 'Ver mais meses' : 'Ver menos meses') + '</button>' +
-    '<div class="dica" style="text-align:center">Toque num item para marcar como pago ou recebido.' + (abePes && casal ? ' As contas do casal aparecem inteiras para os dois.' : '') + '</div>';
+    '<div class="dica" style="text-align:center">Toque num item para marcar como pago ou recebido.' + (temCasal(lista) ? DICA_CASAL : '') + '</div>';
   $('#cta-corpo').innerHTML = h;
-  ligarLimpar('#cta-corpo', function () { abeLado = ''; abePes = ''; mostrarAberto(); });
+  ligarLimpar('#cta-corpo', function () { abeLado = ''; ctaPes = ''; ctaConta = []; mostrarAberto(); });
   $$('#cta-corpo [data-a]').forEach(function (b) { b.onclick = function () { tocarAberto(ABE.itens[+b.dataset.a]); }; });
   $('#abe-mais').onclick = function () { abeN = abeN < 6 ? 6 : 1; if (abeN === 1) window.scrollTo(0, 0); carregarAberto(); };
 }
@@ -1547,43 +1550,45 @@ function contaMudou(x) {
 }
 /** Atualiza a tela de onde a conta foi aberta (Início ou Contas) e o contador. */
 function contaMexida() { recarregarTela(); api('alertaContas').then(mostrarBadge).catch(function () {}); }
-var ctaForma = '';   // '' = todas
+var ctaForma = [];   // lista vazia = todas
 function formaConta(x) { return x.tipo === 'fatura' ? 'Cartão' : x.forma || 'Sem forma'; }
 function mostrarContas() {
-    var r = CTA, t = { pago: 0, aPagar: 0, qtd: 0, qtdPagas: 0, vencidas: 0, logo: 0, recebido: r.totais.recebido, aReceber: r.totais.aReceber };
+    var r = CTA, t = { pago: 0, aPagar: 0, qtd: 0, qtdPagas: 0, vencidas: 0, logo: 0, recebido: 0, aReceber: 0 };
+    var mostra = function (x) { return passaFiltro(x) && (!ctaForma.length || ctaForma.indexOf(formaConta(x)) >= 0); }, receitas = r.receitas.filter(passaFiltro), algum = ctaForma.length || ctaPes || ctaConta.length;
+    receitas.forEach(function (x) { if (x.pago) t.recebido += x.valor; else t.aReceber += x.valor; });
     r.itens.forEach(function (x) {
-      var f = formaConta(x);
-      if (ctaForma && f !== ctaForma) return;
+      if (!mostra(x)) return;
       t.qtd++; if (x.pago) { t.pago += x.valor; t.qtdPagas++; } else t.aPagar += x.valor;
       if (x.situacao === 'vencida') t.vencidas++; if (x.situacao === 'logo') t.logo++;
     });
     var bloco = '', tot = t.pago + t.aPagar;
-    var h = filtrando([ctaForma]) +
+    var h = filtrando([ctaPes, nomeFiltroConta(), ctaForma.join(' + ')]) +
       '<div class="heroi"><small>Falta pagar</small><b class="grande">' + brl(t.aPagar) + '</b>' +
       '<div class="progresso"><i style="width:' + (tot ? t.pago / tot * 100 : 0) + '%"></i></div>' +
       '<small style="margin-top:8px">Pago ' + brl(t.pago) + ' · ' + t.qtdPagas + ' de ' + t.qtd + (t.vencidas ? ' · ⚠ ' + t.vencidas + (t.vencidas === 1 ? ' vencida' : ' vencidas') : '') + (t.logo ? ' · ' + t.logo + ' vencendo' : '') + '</small></div>' +
       '<div class="card" style="padding:4px 16px 8px">' +
       (t.qtd ? r.itens.map(function (x, i) {
-        if (ctaForma && formaConta(x) !== ctaForma) return '';
+        if (!mostra(x)) return '';
         var bl = x.situacao === 'vencida' ? 'Vencidas' : x.situacao === 'paga' ? 'Pagas' : 'Próximas', tit = bl === bloco ? '' : '<div class="grupo">' + bl + '</div>'; bloco = bl;
         return tit + '<div class="conta ' + x.situacao + '" role="button" tabindex="0" data-i="' + i + '">' + BOLA +
           '<div class="meio"><b>' + esc(x.descricao) + (x.repetida ? ' <span class="tag prev">fixa</span>' : '') + '</b>' +
           '<small><span class="venc">' + esc(!x.pago && x.semDia ? 'sem dia definido' : textoVenc(x)) + '</span>' + esc([''].concat([x.pessoa, x.tipo === 'fatura' ? '' : x.forma].filter(Boolean)).join(' · ')) + '</small></div>' +
           '<div class="v">' + brl(x.valor) + '</div></div>';
-      }).join('') : '<div class="vazio">Nenhuma conta ' + (ctaForma ? 'em ' + esc(ctaForma) + ' ' : '') + 'neste mês.</div>') + '</div>' +
-      (ctaForma ? '' : '<h2 style="margin:20px 2px 2px">Receitas</h2><div class="dica" style="margin:0 2px 8px">recebido ' + brl(t.recebido) + (t.aReceber ? ' · a receber ' + brl(t.aReceber) : '') + '</div>' +
-      '<div class="card" style="padding:4px 16px 8px">' + (r.receitas.length ? r.receitas.map(function (x, i) {
+      }).join('') : '<div class="vazio">Nenhuma conta ' + (algum ? 'com este filtro ' : '') + 'neste mês.</div>') + '</div>' +
+      (ctaForma.length ? '' : '<h2 style="margin:20px 2px 2px">Receitas</h2><div class="dica" style="margin:0 2px 8px">recebido ' + brl(t.recebido) + (t.aReceber ? ' · a receber ' + brl(t.aReceber) : '') + '</div>' +
+      '<div class="card" style="padding:4px 16px 8px">' + (receitas.length ? receitas.map(function (x) {
+        var i = r.receitas.indexOf(x);
         var txt = x.pago ? 'recebido' + (x.pagoEm ? ' em ' + dataBR(x.pagoEm) : '') : x.semDia ? 'previsto para este mês' :
           (x.cai ? 'cai em ' : 'previsto para ') + dataBR(x.vencimento) + (x.dias < 0 ? ' · ainda não confirmado' : '');
         return '<div class="conta ' + (x.pago ? 'paga' : x.situacao === 'atrasada' ? 'logo' : 'aberta') + '" role="button" tabindex="0" data-r="' + i + '">' + BOLA +
           '<div class="meio"><b>' + esc(x.descricao) + '</b><small><span class="venc">' + esc(txt) + '</span>' + (x.pessoa ? ' · ' + esc(x.pessoa) : '') + '</small></div>' +
           '<div class="v pos">+' + brl(x.valor) + '</div></div>';
-      }).join('') : '<div class="vazio">Nenhuma receita neste mês.</div>') + '</div>') +
-      '<div class="dica" style="text-align:center">Entram aqui as despesas fixas, as pagas por boleto, débito automático ou transferência, e as faturas dos cartões.</div>';
+      }).join('') : '<div class="vazio">Nenhuma receita ' + (algum ? 'com este filtro ' : '') + 'neste mês.</div>') + '</div>') +
+      '<div class="dica" style="text-align:center">Entram aqui as despesas fixas, as pagas por boleto, débito automático ou transferência, e as faturas dos cartões.' + (temCasal(r.itens.filter(mostra).concat(ctaForma.length ? [] : receitas)) ? DICA_CASAL : '') + '</div>';
     $('#cta-corpo').innerHTML = h;
     $$('#cta-corpo .conta[data-i]').forEach(function (el) { el.onclick = function () { abrirConta(CTA.itens[+el.dataset.i]); }; });
     $$('#cta-corpo .conta[data-r]').forEach(function (el) { el.onclick = function () { abrirConta(CTA.receitas[+el.dataset.r]); }; });
-    ligarLimpar('#cta-corpo', function () { ctaForma = ''; mostrarContas(); });
+    ligarLimpar('#cta-corpo', function () { ctaForma = []; ctaPes = ''; ctaConta = []; mostrarContas(); });
 }
 function alvoDe(x) { return x.tipo === 'fatura' ? { cartao: x.cartao, mes: x.mes || ctaSel } : x.id; }
 function abrirConta(x) {
