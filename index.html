@@ -2,12 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-mcfDXXuJ8VPozM48zGNqD5OirOzTjBuTO4p3IBUDlqQ='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-YcFtwNWihzZVVKAQzNpQfoktqUpr7JKllZkwYGhYFbU='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="versao" content="86d0118c48">
+<meta name="versao" content="e36dd5f26f">
 <title>Finanças</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
@@ -234,7 +234,13 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
         <div><label>Cartão</label><select id="imp-cartao"></select></div>
         <div><label>Mês da fatura (vencimento)</label><select id="imp-mes"></select></div>
       </div>
-      <label>Cole aqui o texto do print (Google Lens → Copiar texto) ou o CSV do banco</label>
+      <div id="imp-pdf-area" style="display:none;margin-top:14px">
+        <input type="file" id="imp-arq" accept="application/pdf,.pdf" style="display:none">
+        <button class="btn larg" id="imp-pdf">Enviar o PDF da fatura</button>
+        <button class="btn sec larg" id="imp-pdf-cancela" style="display:none;margin-top:8px">Cancelar</button>
+        <div class="dica" id="imp-pdf-info" aria-live="polite" style="margin-top:8px">O PDF é lido aqui no celular e não é enviado para nenhum lugar.</div>
+      </div>
+      <label>Ou cole aqui o texto do print (Google Lens → Copiar texto) ou o CSV do banco</label>
       <textarea id="imp-texto" rows="6" placeholder="12 dez&#10;IFOOD *RESTAURANTE&#10;R$ 45,90"></textarea>
       <button class="btn larg" id="imp-ler" style="margin-top:10px">Ler fatura</button>
     </div>
@@ -1669,14 +1675,56 @@ function carregarFaturas() {
 }
 
 /* ================================================================ importar */
-var IMP = null;
-$('#imp-ler').onclick = function () {
+var IMP = null, lendoPdf = false, pararPdf = false;
+var DICA_PDF = 'O PDF é lido aqui no celular e não é enviado para nenhum lugar.';
+if (PWA) $('#imp-pdf-area').style.display = 'block';
+function infoPdf(html, alerta) { var e = $('#imp-pdf-info'); e.className = alerta ? 'aviso' : 'dica'; e.innerHTML = html; }
+$('#imp-pdf').onclick = function () { if (!lendoPdf) { $('#imp-arq').value = ''; $('#imp-arq').click(); } };
+$('#imp-pdf-cancela').onclick = function () { pararPdf = true; this.textContent = 'Cancelando…'; };
+$('#imp-arq').onchange = function () { if (this.files[0]) lerPdf(this.files[0]); };
+/** A senha do PDF só serve para abrir o arquivo agora: não é guardada nem enviada. */
+function pedirSenhaPdf(errou) {
+  return new Promise(function (ok) {
+    abrirModal('<h2>Senha do PDF</h2><div class="dica">' + (errou ? '<b>A senha não abriu o arquivo.</b> Confira e digite de novo.' : 'Digite a senha que o banco pede para abrir a fatura. Ela é usada só agora e não fica guardada.') + '</div>' +
+      '<form id="pdf-form" autocomplete="off"><label for="pdf-senha">Senha</label><input type="password" id="pdf-senha" autocomplete="off">' +
+      '<button class="btn larg" style="margin-top:14px">Abrir</button><button type="button" class="btn sec larg" id="pdf-nao" style="margin-top:8px">Cancelar</button></form>');
+    var fim = function (v) { $('#pdf-senha').value = ''; obs.disconnect(); fecharModal(); ok(v); };
+    var obs = new MutationObserver(function () { if (!$('#modal').classList.contains('on')) { obs.disconnect(); ok(null); } }); obs.observe($('#modal'), { attributes: true });   // fechou por fora ou pelo voltar
+    $('#pdf-form').onsubmit = function (e) { e.preventDefault(); var v = $('#pdf-senha').value; if (v) fim(v); };
+    $('#pdf-nao').onclick = function () { fim(null); };
+    $('#pdf-senha').focus();
+  });
+}
+function lerPdf(arq) {
+  var b = $('#imp-pdf'), c = $('#imp-pdf-cancela'), base = new URL('leitor/', location.href.split(/[?#]/)[0]).href;
+  lendoPdf = true; pararPdf = false; b.disabled = true; c.textContent = 'Cancelar'; c.style.display = 'block'; infoPdf(DICA_PDF);
+  $('#imp-res').style.display = 'none'; IMP = null;
+  var ja = window.Leitor ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = base + 'leitor.js'; s.onload = ok; s.onerror = function () { s.remove(); no(new Error('Não consegui baixar o leitor. Confira a internet e tente de novo.')); }; document.head.appendChild(s); });
+  b.textContent = 'Preparando…';
+  ja.then(function () { return Leitor.pdf(arq, { base: base, senha: pedirSenhaPdf, parou: function () { return pararPdf; }, progresso: function (t) { b.textContent = t; } }); }).then(function (r) {
+    if (pararPdf) throw new Error('cancelado');
+    if (!r.n) { infoPdf('Não achei compras neste PDF. Você ainda pode colar o texto ou o CSV aqui embaixo.', true); return; }
+    var av = [], mal = false, reais = function (v) { return brlV(v / 100); };
+    if (r.vencimento) {
+      var iso = r.vencimento.slice(6) + '-' + r.vencimento.slice(3, 5) + '-01', tem = [].some.call($('#imp-mes').options, function (o) { return o.value === iso; });
+      if (tem) $('#imp-mes').value = iso; if (!tem || iso < mesAtual()) mal = true;
+      av.push('Vencimento ' + r.vencimento + (!tem ? ': <b>este mês não está na lista. Confira antes de gravar.</b>' : iso < mesAtual() ? ': <b>é uma fatura de mês já encerrado. Só grave se for isso mesmo.</b>' : ''));
+    }
+    if (r.total === null) av.push('Não achei o total da fatura no PDF. Confira a soma: ' + reais(r.soma) + '.');
+    else if (r.total === r.soma) av.push('✔ A soma bate com o total da fatura: <b>' + reais(r.total) + '</b>');
+    else { mal = true; av.push('<b>A soma não bate:</b> li ' + reais(r.soma) + ' e a fatura diz ' + reais(r.total) + '. Confira antes de gravar.'); }
+    if (r.pagamentos) av.push('O pagamento da fatura anterior (' + reais(r.pagamentos) + ') ficou de fora.');
+    $('#imp-texto').value = r.texto; infoPdf(av.join('<br>'), mal); lerFaturaColada();
+  }).catch(function (e) { infoPdf(DICA_PDF); if (e.message !== 'cancelado') erro(e); }).then(function () { lendoPdf = false; b.disabled = false; b.textContent = 'Enviar o PDF da fatura'; c.style.display = 'none'; });
+}
+$('#imp-ler').onclick = function () { infoPdf(DICA_PDF); lerFaturaColada(); };
+function lerFaturaColada() {
   var txt = $('#imp-texto').value.trim(); if (!txt) { toast('Cole o texto da fatura primeiro.'); return; }
-  var b = this; b.disabled = true; b.textContent = 'Lendo…';
+  var b = $('#imp-ler'); b.disabled = true; b.textContent = 'Lendo…';
   api('lerFaturaApp', txt, $('#imp-cartao').value, $('#imp-mes').value).then(function (p) {
     IMP = { cartao: $('#imp-cartao').value, mes: $('#imp-mes').value, p: p }; mostrarImport();
   }).catch(erro).then(function () { b.disabled = false; b.textContent = 'Ler fatura'; });
-};
+}
 function mostrarImport() {
   var p = IMP.p, el = $('#imp-res'); el.style.display = 'block';
   var cats = D.categorias.filter(function (c) { return c !== 'Receitas'; }).concat(['IGNORAR']);
@@ -1715,7 +1763,7 @@ function mostrarImport() {
     if (falta) { toast(falta + ' linha(s) amarela(s) sem categoria.'); return; }
     var b = this; b.disabled = true; b.textContent = 'Gravando…';
     api('gravarFaturaApp', IMP.cartao, IMP.mes, p.linhas).then(function (msg) {
-      toast('✔ ' + msg, 5000); el.style.display = 'none'; $('#imp-texto').value = ''; IMP = null;
+      toast('✔ ' + msg, 5000); el.style.display = 'none'; $('#imp-texto').value = ''; IMP = null; infoPdf(DICA_PDF);
     }).catch(function (e) { erro(e); b.disabled = false; b.textContent = 'Gravar fatura'; });
   };
 }
