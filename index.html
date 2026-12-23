@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-yKq0Uo+O+CfaMEbM5oWqROVtjIX2G64XJiQ2Gt5RVhQ=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-T0aKNv5ySUBWK6ilYtzDfUvV4jSbnwQeSr5vwA5LApk='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-qkoU2MqSNWOF3PXGxjriSrhm6SNv9yS0kzFHuDbq898=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-IH97xoHHAr9sQWyYSNlEaPVYvAx/JAY/lXn6T1I2p60='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
@@ -99,6 +99,8 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
   h2 { font-size:16px; margin:0 0 8px; color:var(--txt); }
   .item { display:flex; gap:12px; align-items:center; padding:11px 0; border-bottom:1px solid var(--borda); }
   .item:last-child { border-bottom:0; }
+  .item.toque { padding:11px 8px; border-radius:0; }
+  .seta { color:var(--sub); font-weight:400; margin-left:4px; } button.chip { font:inherit; font-size:14px; border:0; cursor:pointer; min-height:36px; } button.chip::after { content:' ▾'; }
   .item .meio { flex:1; min-width:0; } .item .meio b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
   .item .meio small { color:var(--sub); font-size:12px; } .item .v { font-weight:700; white-space:nowrap; }
   .tag { display:inline-block; font-size:11px; font-weight:500; padding:1px 7px; border-radius:8px; background:var(--suave); color:var(--ac-txt); margin-left:4px; vertical-align:middle; }
@@ -146,7 +148,7 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
 </style>
 </head>
 <body>
-<header><h1>Finanças</h1><span class="chip" id="quem">…</span></header>
+<header><h1>Finanças</h1><button type="button" class="chip" id="quem" aria-label="Cadastros e ajustes">…</button></header>
 
 <main>
   <button id="fila-aviso"></button>
@@ -212,6 +214,12 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
       <button class="btn larg" id="imp-ler" style="margin-top:10px">Ler fatura</button>
     </div>
     <div class="card" id="imp-res" style="display:none"></div>
+  </section>
+
+  <!-- ============ CADASTROS ============ -->
+  <section class="tela" id="t-cadastros">
+    <button class="btn sec" id="cad-voltar" style="padding:8px 14px;margin-bottom:12px">‹ Voltar</button>
+    <div id="cad-corpo"></div>
   </section>
 
   <!-- ============ ÚLTIMOS ============ -->
@@ -307,7 +315,7 @@ var Voz = (function () {
     var n = ' ' + textoUp + ' ';
     for (var i = 0; i < regras.length; i++) {
       var t = normUp(regras[i].texto);
-      if (t && n.indexOf(' ' + t) >= 0) return regras[i];
+      if (t && n.indexOf(' ' + t + (t.length < 4 ? ' ' : '')) >= 0) return regras[i];   // curta (GAS) só como palavra inteira: "gastei" não é gás
     }
     return null;
   }
@@ -500,7 +508,7 @@ function apiGoogle(fn, args) {
 }
 function guardado(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 function guardar(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
-var GRAVAM = ['salvarLimite', 'salvarLancamento', 'editar', 'apagar', 'desfazerApagar', 'gravarFaturaApp', 'marcarPago', 'desmarcarPago', 'mudarVencimento'];
+var GRAVAM = ['salvarLimite', 'salvarLancamento', 'editar', 'apagar', 'desfazerApagar', 'gravarFaturaApp', 'marcarPago', 'desmarcarPago', 'mudarVencimento', 'salvarCadastro', 'arquivarCadastro', 'salvarPadrao', 'salvarFixa', 'pararFixa'];
 function apiPorta(p) {
   if (navigator.onLine === false) return Promise.reject(semRede('Sem internet. Conecte e tente de novo.'));
   var corta = new AbortController(), relogio = setTimeout(function () { corta.abort(); }, 45000);
@@ -646,7 +654,7 @@ function barraCat(tipo, nome, c, max, total, limite) {
 /* ================================================================ navegação */
 $$('nav button').forEach(function (b) {
   b.onclick = function () {
-    largarDetalhe();
+    largarDetalhe(); largarCad();
     $$('nav button').forEach(function (x) { x.classList.toggle('on', x === b); });
     $$('.tela').forEach(function (t) { t.classList.toggle('on', t.id === 't-' + b.dataset.t); });
     window.scrollTo(0, 0);
@@ -711,20 +719,6 @@ function voltaDoGoogle() {
 if (PWA) {
   $('#entrada img').src = 'icone-192.png';
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
-  $('#quem').onclick = function () {
-    if (!D) return;
-    abrirModal('<h2>' + esc(D.pessoa) + '</h2><p class="dica" style="margin-top:0">' + esc(D.email) + '</p>' +
-      '<label>Cores do app</label><div class="seg" id="m-tema" style="margin-bottom:20px"><button data-v="claro">Claro</button><button data-v="escuro">Escuro</button><button data-v="auto">Automático</button></div>' +
-      '<div class="linha"><button class="btn sec larg" id="m-fica">Voltar</button><button class="btn perigo larg" id="m-sair">Sair deste celular</button></div>');
-    marcarSeg('#m-tema', temaEscolhido());
-    $$('#m-tema button').forEach(function (b) { b.onclick = function () { guardar('tema', b.dataset.v); aplicarTema(); marcarSeg('#m-tema', b.dataset.v); }; });
-    $('#m-fica').onclick = fecharModal;
-    $('#m-sair').onclick = function () {
-      var n = lerFila().filter(function (x) { return x.email === D.email; }).length;
-      if (n && this.dataset.ok !== '1') { this.dataset.ok = '1'; this.textContent = 'Sair e perder ' + n + ' não enviado' + (n > 1 ? 's' : '') + '?'; return; }
-      var meu = D.email; this.disabled = true;
-      apiPorta({ fn: 'sair' }).then(function () { gravarFila(lerFila().filter(function (x) { return x.email !== meu; })); guardar('sessao', ''); telaEntrar('Você saiu.'); }).catch(function (e) { if (D) $('#m-sair').disabled = false; erro(e); }); };
-  };
 }
 function perguntarQuem() {
   abrirModal('<h2>Quem está usando este celular?</h2><p class="dica" style="margin-top:0">Escolha uma vez; o app guarda seu e-mail (' +
@@ -896,9 +890,9 @@ function mostrarForm(r) {
       return '<button data-v="' + t + '"' + (t === F.tipo ? ' class="on"' : '') + '>' + t + '</button>'; }).join('') + '</div>' +
     '<label>Valor (R$)</label><input id="f-valor" class="valor-in' + falta('valor') + '" inputmode="decimal" value="' +
       (F.valor != null ? String(F.valor.toFixed(2)).replace('.', ',') : '') + '" placeholder="0,00">' +
-    '<label>Descrição</label><input id="f-desc" value="' + esc(F.descricao) + '">' +
-    '<div class="grade2"><div><label>Categoria</label><select id="f-cat" class="' + falta('categoria') + '">' + opcoes(cats, F.categoria, 'escolha…') + '</select></div>' +
-    '<div><label>Subcategoria</label><select id="f-sub">' + opcoes(subs, F.subcategoria, '—') + '</select></div></div>' +
+    '<label>Descrição (opcional)</label><input id="f-desc" value="' + esc(F.descricao) + '">' +
+    (F.tipo === 'Despesa' || F.categoria !== cats[0] || cats.length > 1 ? '<label>Categoria</label><select id="f-cat" class="' + falta('categoria') + '">' + opcoes(cats, F.categoria, 'escolha…') + '</select>' : '') +
+    (F.tipo === 'Despesa' ? '' : '<label>' + nomeSub(F.tipo) + '</label><select id="f-sub">' + opcoes(subs, F.subcategoria, 'escolha…') + '</select>') +
     (F.tipo === 'Despesa' ? '<label>Pagamento</label><div class="seg" id="f-meio"><button data-v="Cartão"' + (F.meio === 'Cartão' ? ' class="on"' : '') +
       '>Cartão de crédito</button><button data-v="Conta"' + (F.meio !== 'Cartão' ? ' class="on"' : '') + '>PIX / débito / outro</button></div>' : '') +
     (F.meio === 'Cartão' && F.tipo === 'Despesa' ?
@@ -921,13 +915,15 @@ function mostrarForm(r) {
   ligarForm();
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+/** Receita e aplicação têm uma escolha a mais: o app precisa dela para o mês do salário e o saldo da aplicação. */
+function nomeSub(tipo) { return tipo === 'Receita' ? 'Tipo de receita' : 'Qual aplicação'; }
 /* mês que a receita paga: salário e vale do dia 10 em diante pagam o mês seguinte */
 function compSugerida() {
   return somaMes(F.data || isoHoje(), (F.subcategoria === 'Salário' || F.subcategoria === 'Vale') && +(F.data || isoHoje()).slice(8, 10) >= 10 ? 1 : 0);
 }
 function lerForm() {
   F.valor = Number(String($('#f-valor').value).replace(/\./g, '').replace(',', '.')) || null;
-  F.descricao = $('#f-desc').value.trim(); F.categoria = $('#f-cat').value; F.subcategoria = $('#f-sub').value;
+  F.descricao = $('#f-desc').value.trim(); if ($('#f-cat')) F.categoria = $('#f-cat').value; if ($('#f-sub')) F.subcategoria = $('#f-sub').value;
   if ($('#f-cartao')) { F.cartao = $('#f-cartao').value; F.parcelas = +$('#f-parc').value; }
   if ($('#f-forma')) F.forma = $('#f-forma').value;
   if ($('#f-pago')) F.pago = $('#f-pago').checked;
@@ -945,7 +941,7 @@ function ligarForm() {
     mostrarForm(F); }; });
   $$('#f-meio button').forEach(function (b) { b.onclick = function () { lerForm(); F.meio = b.dataset.v;
     if (F.meio === 'Cartão' && !F.cartao) F.cartao = D.cartaoPadrao[F.pessoa] || ''; F.formaAdivinhada = false; mostrarForm(F); }; });
-  $('#f-cat').onchange = function () { lerForm(); F.subcategoria = ''; mostrarForm(F); };
+  if ($('#f-cat')) $('#f-cat').onchange = function () { lerForm(); F.subcategoria = ''; mostrarForm(F); };
   if ($('#f-comp')) {
     $('#f-comp').onchange = function () { F.compManual = true; lerForm(); };
     var refaz = function () { lerForm(); mostrarForm(F); };
@@ -1064,14 +1060,14 @@ function pesoPessoa(p, filtro, pessoas) {
   if (!filtro || p === filtro) return 1;
   return p === 'Casal' ? 1 / (pessoas.filter(function (x) { return x !== 'Casal'; }).length || 1) : 0;
 }
-/** Lançamentos que formam uma barra da tela Mês, juntados por subcategoria (receita: um grupo só). */
+/** Lançamentos que formam uma barra da tela Mês, do mais novo para o mais antigo. */
 function calcDetalhe(itens, tipo, nome, filtro, pessoas) {
   var g = {}, r = { total: 0, previsto: 0, n: 0, grupos: [] };
   itens.forEach(function (x, i) {
     var chave = tipo === 'Receita' ? x.subcategoria || 'Outras Receitas' : x.categoria || '(sem categoria)';
     var w = pesoPessoa(x.pessoa, filtro, pessoas);
     if (x.tipo !== tipo || chave !== nome || !w || x.outraConta || (!filtro && x.entreNos)) return;   // em Todos, transferência entre vocês não é gasto nem receita
-    var sub = tipo === 'Receita' ? nome : x.subcategoria || '(sem subcategoria)', v = x.valor * w;
+    var sub = nome, v = x.valor * w;
     g[sub] = g[sub] || { nome: sub, total: 0, itens: [] };
     g[sub].total += v; g[sub].itens.push({ i: i, valor: v, inteiro: w < 1 ? x.valor : null });
     r.total += v; r.n++; if (x.status === 'Previsto') r.previsto += v;
@@ -1110,7 +1106,7 @@ function mostrarDetalhe(itens) {
       (LIM[DET.nome] && temLimite(DET.mes, DET.pessoa) ? '<div class="lim ' + nivelLimite(r.total, LIM[DET.nome]) + '">' + textoLimite(r.total, LIM[DET.nome]) + '</div>' : '<div class="lim">vale para a casa toda</div>') +
       '</div><button class="btn sec" id="det-lim" style="padding:10px 14px">' + (LIM[DET.nome] ? 'Mudar' : 'Definir limite do mês') + '</button></div>' : '') +
     r.grupos.map(function (g) {
-      return '<div class="card">' + (receita ? '' : '<div class="cartao-h"><h2 style="margin:0">' + esc(g.nome) + '</h2><b>' + brl(g.total) + '</b></div>') +
+      return '<div class="card">' +
         g.itens.map(function (k) { return linhaLanc(itens[k.i], k.i, { valor: k.valor, inteiro: k.inteiro, semCat: true }); }).join('') + '</div>';
     }).join('') + (r.n ? '' : '<div class="vazio">Nenhum lançamento aqui neste mês.</div>') +
     (itens.some(function (x) { return x.aba === 'Cartão'; }) && !receita ? '<div class="dica" style="text-align:center">Compras no cartão aparecem no mês em que a fatura vence.</div>' : '');
@@ -1291,11 +1287,11 @@ function carregarFaturas() {
     $('#fat-corpo').innerHTML = '<div class="heroi"><small>Total dos cartões</small><b class="grande">' + brl(tot) + '</b></div>' +
       fs.map(function (f, i) {
         return '<div class="card"><div class="plastico" style="background:' + CORES_CARTAO[i % CORES_CARTAO.length] + '"><b>' + esc(f.cartao) + '</b><small>' + esc(f.dono || '') + '</small><div class="grande">' + brl(f.total) + '</div></div>' +
-          (f.fora ? '<div class="aviso">Falta cadastrar na Config: escreva lá o nome igual ao da aba Cartão, com o dono e o dia do vencimento.</div>' : '') + '<div class="dica">' + (f.ultimaGravada ? 'última fatura gravada: ' + nomeMes(f.ultimaGravada) : 'nenhuma fatura importada ainda') + '</div>' +
+          (f.fora ? '<div class="aviso">Falta cadastrar este cartão: toque no seu nome, no alto, e em Cartões > + Novo. Use o mesmo nome que aparece aqui.</div>' : '') + '<div class="dica">' + (f.ultimaGravada ? 'última fatura gravada: ' + nomeMes(f.ultimaGravada) : 'nenhuma fatura importada ainda') + '</div>' +
           '<div class="proximos">' + f.meses.slice(1).map(function (m) { return '<div>' + nomeMes(m.mes, true) + '<b>' + brl(m.total) + '</b></div>'; }).join('') + '</div>' +
           (f.compras.length ? '<button class="btn sec larg" style="margin-top:10px;padding:8px" data-i="' + i + '">Ver ' + f.compras.length + ' compras</button><div class="lista" id="fl-' + i + '" style="display:none">' +
             f.compras.map(function (c) {
-              return '<div class="item">' + iconeCat(c.categoria).html + '<div class="meio"><b>' + esc(c.descricao) + tagOrigem(c.origem, c.status) + '</b><small>' + dataBR(c.data) + ' · ' + esc(c.categoria) +
+              return '<div class="item">' + iconeCat(c.categoria).html + '<div class="meio"><b>' + esc(c.descricao || c.subcategoria || c.categoria) + tagOrigem(c.origem, c.status) + '</b><small>' + dataBR(c.data) + ' · ' + esc(c.categoria) +
                 (c.parcela ? ' · parc. ' + esc(c.parcela) : '') + ' · ' + esc(c.pessoa) + '</small></div><div class="v">' + brl(c.valor) + '</div></div>'; }).join('') + '</div>' : '') +
           '</div>';
       }).join('');
@@ -1325,8 +1321,7 @@ function mostrarImport() {
       return '<div class="imp-linha' + (sem ? ' sem' : '') + '"><div class="t"><span class="' + (apagada ? 'riscado' : '') + '">' + esc(l.desc) +
         (l.parcAtual ? ' <small>(' + l.parcAtual + '/' + l.parcTotal + ')</small>' : '') + ' ' + tag + '<br><small class="dica">' + dataBR(l.data) + (l.situacao === 'JÁ PREVISTA' ? ' · como ' + esc(l.naPlanilha) + ' · não duplica' : '') + '</small></span><b>' + brl(l.valor) + '</b></div>' +
         (l.situacao === 'JÁ GRAVADA' || l.situacao === 'CASOU COM APP' ? '' : l.situacao === 'JÁ PREVISTA' ? '<button class="btn sec" style="padding:6px 12px;font-size:13px;margin-top:6px" data-o="' + i + '">é outra compra</button>' :
-          '<div class="grade2"><select data-c="' + i + '">' + opcoes(cats, l.categoria, 'categoria…') + '</select><select data-s="' + i + '">' +
-          opcoes(subsDe(l.categoria), l.sub, '—') + '</select></div>') + '</div>';
+          '<select data-c="' + i + '">' + opcoes(comAtual(cats, l.categoria), l.categoria, 'categoria…') + '</select>') + '</div>';
     }).join('') + sobras() +
     '<button class="btn larg" id="imp-gravar" style="margin-top:12px">Gravar fatura</button>';
   function sobras() {   // previsões do mês que a fatura não trouxe
@@ -1346,7 +1341,6 @@ function mostrarImport() {
   }; });
   $$('#imp-res [data-c]').forEach(function (s) { s.onchange = function () { var l = p.linhas[+s.dataset.c]; l.categoria = s.value; l.sub = '';
     l.situacao = !s.value ? 'SEM CATEGORIA' : s.value === 'IGNORAR' ? 'IGNORAR' : 'OK (manual)'; mostrarImport(); }; });
-  $$('#imp-res [data-s]').forEach(function (s) { s.onchange = function () { p.linhas[+s.dataset.s].sub = s.value; }; });
   $('#imp-gravar').onclick = function () {
     var falta = p.linhas.filter(function (l) { return l.situacao === 'SEM CATEGORIA' && !l.categoria; }).length;
     if (falta) { toast(falta + ' linha(s) amarela(s) sem categoria.'); return; }
@@ -1367,8 +1361,7 @@ function carregarUltimos() {
     u.forEach(function (x, i) {
       if (x.data !== dia) { dia = x.data; h += (h ? '</div>' : '') + '<div class="grupo">' + nomeDia(dia) + '</div><div class="card" style="padding:4px 14px">'; }
       var sinal = x.tipo === 'Receita' || x.tipo === 'Resgate';
-      h += '<div class="item" data-i="' + i + '">' + iconeCat(x.categoria).html + '<div class="meio"><b>' + esc(x.descricao || x.subcategoria) + tagOrigem(x.origem, x.status) + '</b><small>' + esc(x.categoria) +
-        (x.subcategoria && x.subcategoria !== x.descricao ? ' · ' + esc(x.subcategoria) : '') + ' · ' + esc(x.meio || '') + (x.parcela ? ' · ' + x.parcela : '') + ' · ' + esc(x.pessoa) +
+      h += '<div class="item" data-i="' + i + '">' + iconeCat(x.categoria).html + '<div class="meio"><b>' + esc(x.descricao || x.subcategoria || x.categoria) + tagOrigem(x.origem, x.status) + '</b><small>' + esc(x.categoria) + ' · ' + esc(x.meio || '') + (x.parcela ? ' · ' + x.parcela : '') + ' · ' + esc(x.pessoa) +
         '</small></div><div class="v ' + (sinal ? 'pos' : '') + '">' + (sinal ? '+' : '') + brl(x.valor) + '</div></div>';
     });
     $('#ult-corpo').innerHTML = h ? h + '</div>' : '<div class="vazio">Nada lançado ainda.</div>';
@@ -1386,7 +1379,7 @@ $('#lan-busca').onsubmit = function (e) { e.preventDefault(); $('#lan-texto').bl
 var buscaSel = '';
 function carregarBusca() {
   if (buscaSel.replace(/[^0-9A-Za-zÀ-ÿ]/g, '').length < 2) {
-    $('#ult-corpo').innerHTML = '<div class="vazio">Procure por descrição, categoria ou subcategoria, em todos os meses. Digite pelo menos 2 letras.</div>';
+    $('#ult-corpo').innerHTML = '<div class="vazio">Procure por descrição ou categoria, em todos os meses. Digite pelo menos 2 letras.</div>';
     if (!buscaSel) $('#lan-texto').focus(); return;
   }
   var q = buscaSel;
@@ -1417,7 +1410,7 @@ function carregarExtrato() {
 /** Uma linha de lançamento (Extrato e detalhe). o = {valor, inteiro, semCat, comTipo} */
 function linhaLanc(x, i, o) {
   var mais = x.tipo === 'Receita' || x.tipo === 'Resgate', v = o.valor === undefined ? x.valor : o.valor;
-  return '<div class="item" data-i="' + i + '">' + iconeCat(x.categoria).html + '<div class="meio"><b>' + esc(x.descricao || x.subcategoria) + tagOrigem(x.origem, x.status) + (x.entreNos ? '<span class="tag">entre vocês</span>' : x.outraConta ? '<span class="tag">de outra conta</span>' : '') + '</b><small>' +
+  return '<div class="item" data-i="' + i + '">' + iconeCat(x.categoria).html + '<div class="meio"><b>' + esc(x.descricao || x.subcategoria || x.categoria) + tagOrigem(x.origem, x.status) + (x.entreNos ? '<span class="tag">entre vocês</span>' : x.outraConta ? '<span class="tag">de outra conta</span>' : '') + '</b><small>' +
     (x.semDia || o.semData ? '' : dataBR(x.data) + ' · ') + (o.comTipo ? esc(x.tipo) + ' · ' : '') + (o.semCat ? '' : esc(x.categoria) + ' · ') + esc(x.meio || '') +
     (x.parcela ? ' · ' + esc(x.parcela) : '') + ' · ' + esc(x.pessoa) + (o.inteiro ? ' · ' + (Math.abs(v * 2 - o.inteiro) < 0.01 ? 'metade' : 'parte') + ' de ' + brl(o.inteiro) : '') +
     '</small></div><div class="v ' + (mais ? 'pos' : '') + '">' + (mais ? '+' : '') + brl(v) + '</div></div>';
@@ -1462,16 +1455,19 @@ function editarItem(x, depois) {
   abrirModal('<h2>Editar lançamento</h2><div class="dica" style="margin-top:-4px">' + esc(x.aba) + (x.aba === 'Cartão' ? ' · ' + esc(x.meio) : '') + '</div>' +
     (x.aba === 'Lançamentos' ? '<label>Tipo</label><select id="e-tipo">' + opcoes(['Despesa', 'Receita', 'Aporte', 'Resgate', 'Transferência'], x.tipo) + '</select>' : '') +
     '<label>Valor (R$)</label><input id="e-valor" class="valor-in" inputmode="decimal" value="' + String(x.valor.toFixed(2)).replace('.', ',') + '">' +
-    '<label>Descrição</label><input id="e-desc" value="' + esc(x.descricao) + '">' +
-    '<div class="grade2"><div><label>Categoria</label><select id="e-cat">' + opcoes(cats, x.categoria) + '</select></div>' +
-    '<div><label>Subcategoria</label><select id="e-sub">' + opcoes(subsDe(x.categoria).concat(subsDe(x.categoria).indexOf(x.subcategoria) < 0 && x.subcategoria ? [x.subcategoria] : []), x.subcategoria, '—') + '</select></div></div>' +
+    '<label>Descrição (opcional)</label><input id="e-desc" value="' + esc(x.descricao) + '">' +
+    '<label>Categoria</label><select id="e-cat">' + opcoes(cats, x.categoria) + '</select><div id="e-subs"></div>' +
     '<div class="grade2"><div><label>' + (x.tipo === 'Receita' && x.semDia ? 'Mês que ela paga' : 'Data') + '</label><input id="e-data" type="date" value="' + esc(x.data) + '"></div><div><label>Pessoa</label><select id="e-pessoa">' + opcoes(D.pessoas, x.pessoa) + '</select></div></div>' +
     '<div class="linha" style="margin-top:16px"><button class="btn perigo" id="e-apagar">Apagar</button><button class="btn sec" id="e-fechar">Fechar</button><button class="btn larg" id="e-salvar">Salvar</button></div>');
-  $('#e-cat').onchange = function () { $('#e-sub').innerHTML = opcoes(subsDe(this.value), '', '—'); };
+  var subE = function () {   // só receita e aplicação têm a segunda escolha
+    var c = $('#e-cat').value, sub = c === x.categoria ? x.subcategoria : '';
+    $('#e-subs').innerHTML = c !== 'Receitas' && c !== 'Investimentos' ? '' : '<label>' + nomeSub(c === 'Receitas' ? 'Receita' : '') + '</label><select id="e-sub">' + opcoes(comAtual(subsDe(c), sub), sub, '—') + '</select>';
+  };
+  $('#e-cat').onchange = subE; subE();
   $('#e-fechar').onclick = fecharModal;
   $('#e-salvar').onclick = function () {
     var o = { data: $('#e-data').value, tipo: $('#e-tipo') ? $('#e-tipo').value : 'Despesa', pessoa: $('#e-pessoa').value, categoria: $('#e-cat').value,
-              subcategoria: $('#e-sub').value, descricao: $('#e-desc').value.trim(), valor: Number($('#e-valor').value.replace(/\./g, '').replace(',', '.')) };
+              subcategoria: $('#e-sub') ? $('#e-sub').value : $('#e-cat').value === x.categoria ? x.subcategoria : '', descricao: $('#e-desc').value.trim(), valor: Number($('#e-valor').value.replace(/\./g, '').replace(',', '.')) };
     this.disabled = true;
     api('editar', x.id, o).then(function () { fecharModal(); toast('✔ Alterado'); depois(); }).catch(erro);
   };
@@ -1482,6 +1478,162 @@ function editarItem(x, depois) {
     api('apagar', x.id).then(function () { fecharModal(); depois();
       toastAcao('Apagado', 'Desfazer', function () { api('desfazerApagar', x.id).then(function () { toast('✔ Voltou'); depois(); }).catch(erro); }); }).catch(function (e) { b.disabled = false; erro(e); });
   };
+}
+
+/* ================================================================ cadastros (tocar no nome, no alto) */
+var CAD = null;   // {d: dados, lista: '' = menu, de: aba de onde veio}
+var LISTAS_CAD = {
+  cartoes: { t: 'Cartões', um: 'cartão', dica: 'nome, dono, fechamento e vencimento', tipo: 'cartao' },
+  contas: { t: 'Contas', um: 'conta', dica: 'contas do banco', tipo: 'conta' },
+  categorias: { t: 'Categorias', um: 'categoria', dica: 'os tipos de gasto', tipo: 'categoria' },
+  fixas: { t: 'Contas fixas', um: 'conta fixa', dica: 'o que se repete todo mês' },
+  aplicacoes: { t: 'Aplicações', um: 'aplicação', dica: 'poupança e investimentos', tipo: 'aplicacao' }
+};
+$('#quem').onclick = function () {
+  if (!D || !D.pessoa || CAD) return;
+  var on = $('nav button.on'), deDet = !!DET; DET = null;
+  CAD = { d: null, lista: '', de: on ? on.dataset.t : 'lancar' };
+  if (!deDet) try { history.pushState({ cad: 1 }, ''); } catch (e) {}
+  mostrarTela('cadastros'); mostrarCad(); lerCadastros();
+};
+function lerCadastros() {
+  var c = CAD;
+  api('cadastros').then(function (d) { if (CAD === c && c) { c.d = d; mostrarCad(); } })
+    .catch(function (e) { if (CAD !== c) return; c.falhou = /liberada/.test(e.message) ? 'Os Cadastros ainda não estão ligados na planilha.' : e.message; mostrarCad(); });
+}
+function largarCad() { if (CAD) { CAD = null; try { history.back(); } catch (e) {} } }
+window.addEventListener('popstate', function () {
+  if (!CAD) return;
+  var fica = function () { history.pushState({ cad: 1 }, ''); };
+  if ($('#modal').classList.contains('on')) { fecharModal(); fica(); return; }
+  if (CAD.lista) { CAD.lista = ''; fica(); mostrarCad(); return; }
+  var de = CAD.de; CAD = null; $('nav [data-t=' + de + ']').click();
+});
+$('#cad-voltar').onclick = function () { history.back(); };
+function linhaCad(attr, nome, dica, direita) {
+  return '<div class="item toque" role="button" tabindex="0" ' + attr + '><div class="meio"><b>' + esc(nome) + '</b>' + (dica ? '<small>' + esc(dica) + '</small>' : '') + '</div><div class="v">' + (direita || '') + ' <span class="seta">›</span></div></div>';
+}
+function mostrarCad() {
+  var d = CAD.d, L = LISTAS_CAD[CAD.lista], el = $('#cad-corpo'), h; window.scrollTo(0, 0);
+  $('#cad-voltar').textContent = L ? '‹ Cadastros' : '‹ Voltar';
+  if (!L) {
+    h = '<div class="card"><h2>Cadastros</h2>' + (CAD.falhou ? '<div class="aviso">' + esc(CAD.falhou) + '</div>' : !d ? '<div class="carregando">Carregando…</div>' :
+      Object.keys(LISTAS_CAD).map(function (k) { return linhaCad('data-l="' + k + '"', LISTAS_CAD[k].t, LISTAS_CAD[k].dica, String(d[k].filter(function (x) { return !x.arquivado; }).length)); }).join('') +
+      linhaCad('data-padrao="1"', 'Meu padrão', 'o que já vem escolhido: ' + [d.padrao.cartao, d.padrao.conta].filter(Boolean).join(' e '))) + '</div>' +
+      '<div class="card"><h2>' + esc(D.pessoa) + '</h2><label style="margin-top:0">Cores do app</label><div class="seg" id="m-tema"><button data-v="claro">Claro</button><button data-v="escuro">Escuro</button><button data-v="auto">Automático</button></div>' +
+      (PWA ? '<p class="dica" style="margin:16px 0 8px">' + esc(D.email) + '</p><button class="btn perigo larg" id="m-sair" style="width:100%">Sair deste celular</button>' : '') + '</div>';
+    el.innerHTML = h;
+    marcarSeg('#m-tema', temaEscolhido());
+    $$('#m-tema button').forEach(function (b) { b.onclick = function () { guardar('tema', b.dataset.v); aplicarTema(); marcarSeg('#m-tema', b.dataset.v); }; });
+    if ($('#m-sair')) $('#m-sair').onclick = sairDaqui;
+    $$('#cad-corpo [data-l]').forEach(function (x) { x.onclick = function () { CAD.lista = x.dataset.l; mostrarCad(); }; });
+    if ($('#cad-corpo [data-padrao]')) $('#cad-corpo [data-padrao]').onclick = editarPadrao;
+    return;
+  }
+  var lista = d[CAD.lista], linha = function (x, i) {
+    if (CAD.lista === 'fixas') return linhaCad('data-i="' + i + '"', x.descricao, (x.dia ? 'dia ' + x.dia : 'sem dia') + ' · ' + x.categoria + ' · ' + x.pessoa + (x.soEste ? ' · só neste mês' : ''), brl(x.valor));
+    if (CAD.lista === 'cartoes') return linhaCad('data-i="' + i + '"', x.nome, x.arquivado ? x.dono : x.dono + ' · fecha dia ' + (x.fech || '?') + ' · vence dia ' + (x.venc || '?'));
+    return linhaCad('data-i="' + i + '"', x.nome, x.fixo ? 'usada pelo app' : x.dono || '');
+  };
+  var parte = function (arq) { return lista.map(function (x, i) { return !!x.arquivado === arq ? linha(x, i) : ''; }).join(''); }, arqs = parte(true);
+  el.innerHTML = '<div class="card"><div class="cartao-h"><h2 style="margin:0">' + L.t + '</h2><button class="btn" id="cad-novo" style="padding:10px 16px">+ Novo</button></div>' +
+    (CAD.lista === 'fixas' && lista.length ? '<div class="dica">Somam ' + brl(lista.reduce(function (s, x) { return s + (x.soEste ? 0 : x.valor); }, 0)) + ' por mês. Toque para mudar.</div>' : '<div class="dica">Toque para mudar.</div>') +
+    (parte(false) || '<div class="vazio">Nada cadastrado ainda.</div>') + '</div>' +
+    (arqs ? '<div class="card"><h2>Arquivados</h2><div class="dica">Não aparecem ao lançar. O histórico continua.</div>' + arqs + '</div>' : '');
+  $('#cad-novo').onclick = function () { CAD.lista === 'fixas' ? editarFixa(null) : editarCad(null); };
+  $$('#cad-corpo [data-i]').forEach(function (e) { e.onclick = function () { var x = lista[+e.dataset.i]; CAD.lista === 'fixas' ? editarFixa(x) : editarCad(x); }; });
+}
+/** Grava, mostra a lista nova e atualiza as listas do resto do app. */
+function gravarCad(botao, chamada, aviso) {
+  var c = CAD, era = botao.textContent; botao.disabled = true; botao.textContent = 'Salvando…';
+  api.apply(null, chamada).then(function (d) {
+    fecharModal(); toast('✔ ' + aviso);
+    if (CAD === c && c) { c.d = d; mostrarCad(); }
+    return api('dadosIniciais').then(receberListas).catch(function () {});
+  }).catch(function (e) { botao.disabled = false; botao.textContent = era; delete botao.dataset.ok; erro(e); });
+}
+function receberListas(d) {
+  if (!d.pessoa) return;
+  if (PWA) guardar('listas', JSON.stringify(Object.assign({}, d, { resumo: null, alertaContas: null })));
+  D = d; $('#quem').textContent = d.pessoa; mostrarKpis(d.resumo); mostrarBadge(d.alertaContas);
+}
+/** Toque duas vezes para confirmar. */
+function pedeConfirmar(b, texto) { if (b.dataset.ok === '1') return true; b.dataset.ok = '1'; b.textContent = texto; return false; }
+var numero = function (s) { return Number(String(s).replace(/\./g, '').replace(',', '.')) || 0; };
+var campoDia = function (id, rot, v) { return '<div><label for="' + id + '">' + rot + '</label><input id="' + id + '" type="number" min="1" max="31" inputmode="numeric" placeholder="dia" value="' + (v || '') + '"></div>'; };
+function ativosCad(k) { return CAD.d[k].filter(function (x) { return !x.arquivado; }).map(function (x) { return x.nome; }); }
+function comAtual(l, x) { return x && l.indexOf(x) < 0 ? [x].concat(l) : l; }
+function editarCad(x) {
+  var L = LISTAS_CAD[CAD.lista], t = L.tipo, novo = !x; x = x || { nome: '', dono: D.pessoa };
+  if (x.arquivado) {
+    abrirModal('<h2>' + esc(x.nome) + '</h2><p class="dica">' + (x.fixo ? 'Usado só no histórico antigo.' : 'Está arquivado: não aparece ao lançar.') + '</p><div class="linha"><button class="btn sec larg" id="k-fechar">Fechar</button>' + (x.fixo ? '' : '<button class="btn larg" id="k-volta">Voltar a usar</button>') + '</div>');
+    $('#k-fechar').onclick = fecharModal;
+    if ($('#k-volta')) $('#k-volta').onclick = function () { gravarCad(this, ['arquivarCadastro', t, x.nome, true], x.nome + ' voltou'); };
+    return;
+  }
+  if (x.fixo) {
+    abrirModal('<h2>' + esc(x.nome) + '</h2><p>O app usa esta categoria nas contas dele. Por isso, o nome não muda.</p><button class="btn sec larg" id="k-fechar" style="width:100%">Fechar</button>');
+    $('#k-fechar').onclick = fecharModal; return;
+  }
+  abrirModal('<h2>' + (novo ? (/^(conta|cat|apl)/.test(L.um) ? 'Nova ' : 'Novo ') + L.um : 'Mudar ' + L.um) + '</h2>' +
+    '<label for="k-nome">Nome</label><input id="k-nome" maxlength="40" autocomplete="off" value="' + esc(x.nome) + '">' +
+    (novo ? '' : '<div class="dica">Se trocar o nome, os lançamentos antigos mudam junto.</div>') +
+    (t === 'categoria' ? '' : '<label for="k-dono">De quem é</label><select id="k-dono">' + opcoes(CAD.d.pessoas, x.dono, x.dono ? undefined : 'escolha…') + '</select>') +
+    (t === 'cartao' ? '<label for="k-banco">Banco (opcional)</label><input id="k-banco" maxlength="40" autocomplete="off" value="' + esc(x.banco) + '">' +
+      '<div class="grade2">' + campoDia('k-fech', 'Fecha no dia', x.fech) + campoDia('k-venc', 'Vence no dia', x.venc) + '</div>' +
+      '<label for="k-conta">Conta que paga a fatura</label><select id="k-conta">' + opcoes(comAtual(ativosCad('contas'), x.conta), x.conta || CAD.d.padrao.conta) + '</select>' : '') +
+    (t === 'conta' && novo ? '<label for="k-saldo">Quanto tem nela hoje (R$)</label><input id="k-saldo" inputmode="decimal" placeholder="0,00">' : '') +
+    '<div class="linha" style="margin-top:18px">' + (novo ? '' : '<button class="btn perigo" id="k-arq">Arquivar</button>') + '<button class="btn sec" id="k-fechar">Fechar</button><button class="btn larg" id="k-salvar">Salvar</button></div>');
+  $('#k-fechar').onclick = fecharModal;
+  if ($('#k-arq')) $('#k-arq').onclick = function () { if (pedeConfirmar(this, 'Confirmar?')) gravarCad(this, ['arquivarCadastro', t, x.nome, false], x.nome + ' arquivado: saiu das listas'); };
+  $('#k-salvar').onclick = function () {
+    var v = function (id) { return $(id) ? $(id).value.trim() : ''; }, o = { nome: v('#k-nome'), dono: v('#k-dono') };
+    if (!o.nome) { toast('Escreva o nome.'); return; }
+    if (t === 'cartao') {
+      o.banco = v('#k-banco'); o.fech = +v('#k-fech'); o.venc = +v('#k-venc'); o.conta = v('#k-conta');
+      if (!(o.fech >= 1 && o.fech <= 31 && o.venc >= 1 && o.venc <= 31)) { toast('Coloque os dias de 1 a 31.'); return; }
+    }
+    if ($('#k-saldo')) o.saldo = numero(v('#k-saldo'));
+    gravarCad(this, ['salvarCadastro', t, novo ? '' : x.nome, o], o.nome + ' salvo');
+  };
+}
+function editarFixa(x) {
+  var novo = !x; x = x || { descricao: '', valor: 0, dia: '', categoria: '', pessoa: D.pessoa, conta: CAD.d.padrao.conta };
+  var cats = comAtual(ativosCad('categorias').filter(function (c) { return c !== 'Receitas' && c !== 'Investimentos'; }), x.categoria);
+  abrirModal('<h2>' + (novo ? 'Nova conta fixa' : 'Mudar conta fixa') + '</h2>' +
+    '<label for="x-valor">Valor (R$)</label><input id="x-valor" class="valor-in" inputmode="decimal" placeholder="0,00" value="' + (x.valor ? String(x.valor.toFixed(2)).replace('.', ',') : '') + '">' +
+    '<label for="x-desc">Descrição (opcional)</label><input id="x-desc" maxlength="40" autocomplete="off" placeholder="ex.: Conta de luz" value="' + esc(x.descricao) + '">' +
+    '<div class="grade2"><div><label for="x-cat">Categoria</label><select id="x-cat">' + opcoes(cats, x.categoria, x.categoria ? undefined : 'escolha…') + '</select></div>' + campoDia('x-dia', 'Vence no dia', x.dia) + '</div>' +
+    '<div class="grade2"><div><label for="x-pessoa">Quem paga</label><select id="x-pessoa">' + opcoes(CAD.d.pessoas, x.pessoa) + '</select></div>' +
+    '<div><label for="x-conta">Sai da conta</label><select id="x-conta">' + opcoes(comAtual(ativosCad('contas'), x.conta), x.conta, x.conta ? undefined : 'escolha…') + '</select></div></div>' +
+    (novo ? '<label>Começa</label><div class="seg" id="x-ini"><button data-v="0" class="on">Este mês</button><button data-v="1">Mês que vem</button></div>'
+      : '<div class="dica" style="margin-top:12px">Vale para as que ainda não foram pagas. As pagas ficam como estão.</div>') +
+    '<div class="linha" style="margin-top:18px">' + (novo ? '' : '<button class="btn perigo" id="x-parar">Parar</button>') + '<button class="btn sec" id="x-fechar">Fechar</button><button class="btn larg" id="x-salvar">Salvar</button></div>');
+  var ini = '0'; $$('#x-ini button').forEach(function (b) { b.onclick = function () { ini = b.dataset.v; marcarSeg('#x-ini', ini); }; });
+  $('#x-fechar').onclick = fecharModal;
+  if ($('#x-parar')) $('#x-parar').onclick = function () { if (pedeConfirmar(this, 'Parar mesmo?')) gravarCad(this, ['pararFixa', x.chave], x.descricao + ' não se repete mais'); };
+  $('#x-salvar').onclick = function () {
+    var o = { valor: numero($('#x-valor').value), descricao: $('#x-desc').value.trim(), dia: $('#x-dia').value.trim() === '' ? '' : +$('#x-dia').value, categoria: $('#x-cat').value, pessoa: $('#x-pessoa').value, conta: $('#x-conta').value, inicio: +ini };
+    if (!(o.valor > 0)) { toast('Informe o valor.'); return; }
+    if (!o.categoria) { toast('Escolha a categoria.'); return; }
+    if ((novo || x.dia || o.dia !== '') && !(o.dia >= 1 && o.dia <= 31)) { toast('Coloque o dia de 1 a 31.'); return; }
+    gravarCad(this, ['salvarFixa', novo ? '' : x.chave, o], (o.descricao || o.categoria) + ' salva');
+  };
+}
+function editarPadrao() {
+  var p = CAD.d.padrao;
+  abrirModal('<h2>Meu padrão</h2><p class="dica">O que já vem escolhido quando ' + esc(p.pessoa || D.pessoa) + ' lança um gasto.</p>' +
+    '<label for="d-cartao">Cartão</label><select id="d-cartao">' + opcoes(comAtual(ativosCad('cartoes'), p.cartao), p.cartao, p.cartao ? undefined : 'escolha…') + '</select>' +
+    '<label for="d-conta">Conta</label><select id="d-conta">' + opcoes(comAtual(ativosCad('contas'), p.conta), p.conta, p.conta ? undefined : 'escolha…') + '</select>' +
+    '<div class="linha" style="margin-top:18px"><button class="btn sec" id="d-fechar">Fechar</button><button class="btn larg" id="d-salvar">Salvar</button></div>');
+  $('#d-fechar').onclick = fecharModal;
+  $('#d-salvar').onclick = function () { gravarCad(this, ['salvarPadrao', { cartao: $('#d-cartao').value, conta: $('#d-conta').value }], 'Padrão salvo'); };
+}
+function sairDaqui() {
+  var n = lerFila().filter(function (x) { return x.email === D.email; }).length;
+  if (this.dataset.ok !== '1') { this.dataset.ok = '1'; this.textContent = n ? 'Sair e perder ' + n + ' não enviado' + (n > 1 ? 's' : '') + '?' : 'Toque de novo para sair'; return; }
+  var meu = D.email, b = this; b.disabled = true;
+  apiPorta({ fn: 'sair' }).then(function () { gravarFila(lerFila().filter(function (x) { return x.email !== meu; })); guardar('sessao', ''); largarCad(); mostrarTela('lancar'); telaEntrar('Você saiu.'); }).catch(function (e) { b.disabled = false; erro(e); });
 }
 
 /* ================================================================ modal */
