@@ -2,12 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-iuBhuf3jlT41ES4GAAZ79x4HeEYyGdmFMlQwQDjI0Hk='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-AycmL1VVodFU1mSIiIHQw05aRt14oooOk73ynTcCM3g='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="versao" content="9cbc93ebaa">
+<meta name="versao" content="4673d7d366">
 <title>Finanças</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
@@ -53,9 +53,10 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
   .falta-card { background:var(--verm-bg); color:var(--txt); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; } .falta-card > div { flex:1; min-width:150px; } .falta-card > div > b { color:var(--verm); } .falta-card > div > b::before { content:'⚠ '; } .falta-card .btn { background:var(--card); }
   .quadro table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
   .quadro th { color:var(--sub); font-weight:400; font-size:13px; text-align:right; padding:3px 0; } .quadro td { text-align:right; padding:5px 0 5px 4px; white-space:nowrap; }
-  .quadro th:first-child, .quadro td:first-child { text-align:left; padding-left:0; } .quadro .total td { border-top:1px solid var(--borda); font-weight:700; padding-top:8px; }
+  .quadro th:first-child, .quadro td:first-child { text-align:left; padding-left:0; white-space:normal; } .quadro .total td { border-top:1px solid var(--borda); font-weight:700; padding-top:8px; }
   #kpi-mes { width:auto; border:0; background-color:transparent; font-size:18px; font-weight:700; text-align:center; text-align-last:center; min-height:44px; padding:4px 8px; }
   @media (max-width:350px) { .quadro table { font-size:13px; } }
+  @media (max-width:310px) { .quadro { padding:16px 8px; } .quadro table { letter-spacing:-.4px; } .quadro td { padding-left:2px; } }
   .heroi { background:var(--hero); color:#fff; border-radius:22px; padding:18px; margin-bottom:14px; }
   button.heroi { width:100%; border:0; font:inherit; text-align:left; display:block; cursor:pointer; } button.heroi:active { opacity:.93; }
   .heroi .ver { display:block; margin-top:12px; font-size:14px; font-weight:600; color:#fff; }
@@ -1036,15 +1037,17 @@ function mostrarKpis(r) {
     (t.aportes - t.resgates ? '<div><small>Aplicado</small><b>' + brl(t.aportes - t.resgates) + '</b></div>' : '') + '</div><span class="ver">Ver para onde foi ›</span></button>';
   $('#ini-mes button').onclick = function () { abrirMes(mesKpi()); };
   var num = function (v) { return brl(v).replace(/R\$\s*/, ''); };
-  var linha = function (nome, x, cls) { var s = Math.round(x.sobra * 100) / 100 || 0;
-    return '<tr class="' + cls + '"><td>' + esc(nome) + '</td><td>' + num(x.receitas) + '</td><td>' + num(x.despesas) + '</td><td class="' + (s < 0 ? 'neg' : '') + '">' + num(s) + '</td></tr>'; };
-  var pp = r.porPessoa || [];
+  var pp = r.porPessoa || [], cols = pp.concat({ pessoa: 'Total', receitas: t.receitas, despesas: t.despesas, aplicado: t.aportes - t.resgates, passou: r.passou, outraConta: r.outraConta, sobra: t.sobra });
+  var linha = function (nome, k, cls) {   // cada coluna fecha de cima para baixo; linha toda zerada não aparece
+    var vs = cols.map(function (x) { return Math.round((x[k] || 0) * 100) / 100 || 0; });
+    return !cls && k !== 'receitas' && k !== 'despesas' && (!vs.some(Boolean) || cols[0][k] === undefined) ? '' : '<tr class="' + cls + '"><td>' + nome + '</td>' + vs.map(function (v) { return '<td class="' + (cls && v < 0 ? 'neg' : '') + '">' + num(v) + '</td>'; }).join('') + '</tr>'; };
   $('#kpis').innerHTML = '<div class="cab" style="min-height:36px"><h2>Por pessoa</h2>' + ajuda([
-      t.aportes ? 'A sobra já desconta o que foi aplicado.' : '',
+      'Ganho, menos o gasto' + (t.aportes - t.resgates ? ' e o que foi aplicado' : '') + ', dá a sobra.',
+      pp.some(function (x) { return Math.abs(x.passou || 0) > 0.004; }) ? 'Entre vocês é o que passou da conta de um para a do outro: soma para quem recebeu e desconta de quem passou.' : '',
       r.entreNos ? 'O total não conta ' + brl(r.entreNos) + ' que passaram entre vocês.' : '',
       r.outraConta ? brl(r.outraConta) + ' de outra conta de vocês entram só na sobra.' : '']) + '</div>' +
-    '<table><tr><th></th><th>Ganho</th><th>Gasto</th><th>Sobra</th></tr>' +
-    pp.map(function (x) { return linha(x.pessoa, x, ''); }).join('') + linha('Total', t, pp.length ? 'total' : '') + '</table>';
+    '<table><tr><th></th>' + cols.map(function (x) { return '<th>' + esc(x.pessoa) + '</th>'; }).join('') + '</tr>' + linha('Ganho', 'receitas', '') + linha('− Gasto', 'despesas', '') +
+    linha('− Aplicado', 'aplicado', '') + linha('Entre vocês', 'passou', '') + linha('Outra conta', 'outraConta', '') + linha('= Sobra', 'sobra', 'total') + '</table>';
 }
 
 /* ================================================================ início: o mês, onde vai faltar e as próximas contas */
