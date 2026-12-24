@@ -2,12 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-nvzkvIpQ9ZRzirCilQ6JYShemMRdIhkAjrJGLMCSkio='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-iuBhuf3jlT41ES4GAAZ79x4HeEYyGdmFMlQwQDjI0Hk='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="versao" content="8159d53944">
+<meta name="versao" content="9cbc93ebaa">
 <title>Finanças</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
@@ -128,6 +128,7 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
   .proximos { display:flex; gap:8px; overflow-x:auto; margin-top:12px; padding-bottom:2px; }
   .proximos div { background:var(--suave); color:var(--sub); border-radius:12px; padding:7px 12px; font-size:13px; white-space:nowrap; }
   .proximos div b { display:block; font-size:14px; color:var(--txt); }
+  .mesnav button:disabled { opacity:.35; } .grupo.cartao-h { align-items:baseline; } .fim-dia { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .grupo { font-size:13px; font-weight:600; color:var(--sub); margin:14px 2px 4px; }
   .grupo::first-letter { text-transform:uppercase; }
   #toast { position:fixed; left:50%; top:62px; transform:translateX(-50%); background:#22303c; color:#fff; padding:12px 18px; border-radius:14px;
@@ -251,6 +252,14 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
   <section class="tela" id="t-saldos">
     <div class="seg" id="sal-pessoa" style="margin-bottom:12px"></div>
     <div id="sal-corpo"></div>
+  </section>
+
+  <!-- ============ EXTRATO DE UMA CONTA (abre pelos Saldos) ============ -->
+  <section class="tela" id="t-conta">
+    <button class="volta" id="exc-voltar">‹ Saldos</button>
+    <label for="exc-lugar" style="margin-top:4px">Conta</label><select id="exc-lugar" style="margin-bottom:14px"></select>
+    <div class="mesnav"><button data-d="-1" aria-label="Mês anterior">‹</button><b id="exc-nome"></b><button data-d="1" aria-label="Próximo mês">›</button></div>
+    <div id="exc-corpo"></div>
   </section>
 
   <!-- ============ CADASTROS ============ -->
@@ -791,7 +800,7 @@ function subsDe(cat) { return D.subcats.filter(function (s) { return s.cat === c
 
 /* ================================================================ ícones por categoria (desenhos dentro do arquivo: nada vem de fora) */
 var ICONES = {
-  casa: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+  casa: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z', cartao: 'M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z',
   carro: 'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z',
   tv: 'M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 14H3V5h18v12zM10 8v6l5-3z',
   presente: 'M20 6h-2.18c.11-.31.18-.65.18-1a2.996 2.996 0 0 0-5.5-1.65l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V8h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 17 10.83 14.92 8H20v6z',
@@ -814,7 +823,7 @@ var ICONES = {
   morro: 'M14 6l-3.750 5 2.850 3.800-1.600 1.200C9.810 13.750 7 10 7 10l-6 8h22L14 6z',
   etiqueta: 'M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z'
 };
-var CATS = [[/morad|casa$/, 'casa', '#3b76dc'], [/transp|carro/, 'carro', '#15808c'], [/entret|assinat/, 'tv', '#8a5cd6'], [/present/, 'presente', '#c9477f'], [/passei|aliment|restaur/, 'prato', '#c4621a'],
+var CATS = [[/^cartão$/, 'cartao', '#6b3fb5'], [/morad|casa$/, 'casa', '#3b76dc'], [/transp|carro/, 'carro', '#15808c'], [/entret|assinat/, 'tv', '#8a5cd6'], [/present/, 'presente', '#c9477f'], [/passei|aliment|restaur/, 'prato', '#c4621a'],
   [/viage/, 'aviao', '#1c7fb0'], [/acerto/, 'troca', '#6a7887'], [/cuidad|sa[uú]de/, 'coracao', '#cf4b5a'], [/bike|bicic/, 'bike', '#4d8530'], [/casament/, 'aneis', '#a8743a'], [/pet|animal/, 'pata', '#a3559f'],
   [/sena|loteria/, 'estrela', '#93781a'], [/pesca/, 'peixe', '#2c8478'], [/caminh|trilha/, 'andar', '#7a7a2c'], [/compra|mercado/, 'sacola', '#b8583a'], [/invest/, 'sobe', '#5a6fc0'], [/receit/, 'entra', '#26855a']];
 /** {cor, html} de uma categoria; desconhecida = etiqueta cinza. */
@@ -858,7 +867,7 @@ function abrirFiltro(grupos, depois) {
 function filtrando(partes) { partes = partes.filter(Boolean); return partes.length ? '<div class="filtrando"><span>Só <b>' + esc(partes.join(' · ')) + '</b></span><button type="button" class="leva" data-limpar="1">Limpar</button></div>' : ''; }
 
 /* ================================================================ navegação */
-var TITULOS = { lancar: 'Lançar', mes: 'Mês', detalhe: 'Mês', contas: 'Contas', cartoes: 'Cartões', importar: 'Importar fatura', saldos: 'Saldos', cadastros: 'Cadastros e ajustes', ultimos: 'Extrato' };
+var TITULOS = { lancar: 'Lançar', mes: 'Mês', detalhe: 'Mês', contas: 'Contas', cartoes: 'Cartões', importar: 'Importar fatura', saldos: 'Saldos', cadastros: 'Cadastros e ajustes', ultimos: 'Extrato', conta: 'Extrato' };
 function telaAtual() { var t = $('.tela.on'); return t ? t.id.slice(2) : ''; }
 function tituloTela() { $('#titulo').textContent = TITULOS[telaAtual()] || (D && D.pessoa ? 'Olá, ' + D.pessoa : 'Finanças'); }
 function mostrarTela(id) { if (id !== 'lancar') pararMic(); $$('.tela').forEach(function (t) { t.classList.toggle('on', t.id === 't-' + id); }); tituloTela(); ROLAR = null; window.scrollTo(0, 0); }
@@ -868,14 +877,14 @@ function irPara(t) {
   $$('nav button').forEach(function (x) { x.classList.toggle('on', x.dataset.t === t); });
   mostrarTela(t); recarregarTela();
 }
-/** Fecha de uma vez as telas que ficam por cima (Mês, categoria, Extrato, Cadastros) e as tira do botão voltar. */
+/** Fecha de uma vez as telas que ficam por cima (Mês, categoria, Extrato, extrato da conta, Cadastros) e as tira do botão voltar. */
 function largarTudo() {
-  var n = (MESV ? 1 : 0) + (DET ? 1 : 0) + (EXT ? 1 : 0) + (CAD ? 1 : 0); MESV = false; DET = null; EXT = false; CAD = null;
+  var n = (MESV ? 1 : 0) + (DET ? 1 : 0) + (EXT ? 1 : 0) + (EXC ? 1 : 0) + (CAD ? 1 : 0); MESV = false; DET = null; EXT = false; EXC = null; CAD = null;
   if (n) try { history.go(-n); } catch (e) {}
 }
 function recarregarTela() {
   if (!D || !D.pessoa) return;
-  var t = telaAtual(), f = { inicio: carregarInicio, mes: carregarMes, detalhe: carregarDetalhe, contas: carregarContas, cartoes: carregarFaturas, saldos: carregarSaldos, ultimos: carregarExtrato }[t];
+  var t = telaAtual(), f = { inicio: carregarInicio, mes: carregarMes, detalhe: carregarDetalhe, contas: carregarContas, cartoes: carregarFaturas, saldos: carregarSaldos, ultimos: carregarExtrato, conta: carregarExtratoConta }[t];
   if (f) f(); else if (t === 'cadastros' && CAD) mostrarCad();
 }
 $$('nav button').forEach(function (b) { b.onclick = function () {
@@ -2078,8 +2087,10 @@ function abrirLugar(x) {
     '<div class="linha" style="margin-top:14px"><button class="btn sec larg" id="l-corrigir">Corrigir saldo</button><button class="btn larg" id="l-mover">' + (p && p.falta ? 'Transferir' : 'Mover dinheiro') + '</button></div>' +
     (p && p.itens.length ? '<h2 style="margin-top:22px">Próximos ' + SAL.dias + ' dias</h2>' + p.itens.map(function (i) { return lin(i.atrasada ? 'vencida' : dataBR(i.d), i.txt, i.v, 'fica ' + brl(i.fica)); }).join('') : '') +
     '<h2 style="margin-top:22px">Últimas entradas e saídas</h2>' + (x.movs.length ? x.movs.map(function (m) { return lin(m.semDia ? 'sem dia' : dataBR(m.d), m.txt, m.v); }).join('') : '<div class="vazio">Nada ainda.</div>') +
+    '<button class="btn sec larg" id="l-extrato" style="width:100%;margin-top:12px">Ver extrato</button>' +
     '<div class="linha" style="margin-top:16px"><button class="btn sec larg" id="l-mudar">Nome e banco</button><button class="btn sec larg" id="l-fechar">Fechar</button></div>');
   $('#l-fechar').onclick = fecharModal; $('#l-corrigir').onclick = function () { corrigirLugar(x); };
+  $('#l-extrato').onclick = function () { fecharModal(); abrirExtratoConta(x); };
   $('#l-mudar').onclick = function () { fecharModal(); abrirCadLugares(x); };
   $('#l-mover').onclick = function () { if (p && p.falta) cobrir(x); else abrirMover({ de: x }); };
 }
@@ -2146,6 +2157,58 @@ window.addEventListener('popstate', function () {
   EXT = false; mostrarTela('mes'); carregarMes();
 });
 
+/* ---- extrato de uma conta (abre pelos Saldos): mês do calendário, pelo dia em que o dinheiro andou, como no banco */
+var EXC = null;   // {lugar: 'tipo|nome', mes, rolagem}
+function abrirExtratoConta(x) {
+  EXC = { lugar: x.tipo + '|' + x.nome, mes: mesDe(isoHoje()), rolagem: window.scrollY };
+  try { history.pushState({ exc: 1 }, ''); } catch (e) {}
+  $('#exc-lugar').innerHTML = [['conta', 'Contas'], ['aplicacao', 'Guardado']].map(function (g) {
+    var l = SAL.lugares.filter(function (y) { return y.tipo === g[0]; });
+    return l.length ? '<optgroup label="' + g[1] + '">' + l.map(function (y) { var k = y.tipo + '|' + y.nome; return '<option value="' + esc(k) + '"' + (k === EXC.lugar ? ' selected' : '') + '>' + esc(y.nome) + '</option>'; }).join('') + '</optgroup>' : '';
+  }).join('');
+  mostrarTela('conta'); carregarExtratoConta();
+}
+$('#exc-lugar').onchange = function () { if (EXC) { EXC.lugar = this.value; carregarExtratoConta(); } };
+$$('#t-conta .mesnav button').forEach(function (b) { b.onclick = function () { if (EXC) { EXC.mes = somaMes(EXC.mes, +b.dataset.d); carregarExtratoConta(); } }; });
+function carregarExtratoConta() {
+  var e = EXC; if (!e) return;
+  var i = e.lugar.indexOf('|'), tipo = e.lugar.slice(0, i), nome = e.lugar.slice(i + 1), mes = e.mes;
+  $('#exc-nome').textContent = nomeMes(mes).replace(' de ', ' '); $$('#t-conta .mesnav button').forEach(function (b) { b.disabled = false; });
+  verApi('#exc-corpo', ['extratoConta', tipo, nome, mes], function (r) { if (EXC === e && e.mes === mes && e.lugar === tipo + '|' + nome) mostrarExtratoConta(r); });
+}
+function mostrarExtratoConta(r) {
+  var atual = r.mes >= mesDe(r.hoje), b = $$('#t-conta .mesnav button'), dia = '', aberto = false;
+  b[0].disabled = !r.antes; b[1].disabled = !r.depois;
+  var h = '<div class="heroi"><small>' + (atual ? 'Saldo hoje' : 'Saldo no fim do mês') + '</small><b class="grande">' + (atual && r.saldo !== null ? brl(r.saldo) : r.fim === null ? '—' : brl(r.fim)) + '</b>' +
+    '<div class="tres"><div><small>Entrou</small><b>' + brl(r.entrou) + '</b></div><div><small>Saiu</small><b>' + brl(r.saiu) + '</b></div>' + (r.inicio === null ? '' : '<div><small>No começo do mês</small><b>' + brl(r.inicio) + '</b></div>') + '</div></div>';
+  if (r.saldo === null) h += '<div class="aviso" style="margin-bottom:14px">Este lugar ainda não tem saldo informado. Em <b>Saldos</b>, toque nele e digite quanto tem hoje.</div>';
+  else if (r.informado > r.mes && r.mes <= r.hoje) h += '<div class="aviso" style="margin-bottom:14px">O saldo de cada dia aparece a partir de <b>' + dataBR(r.informado) + '</b>, quando vocês informaram o saldo.</div>';
+  r.itens.forEach(function (x, i) {
+    var d = x.semDia ? 'sem' : x.d;
+    if (d !== dia) {
+      var s = x.semDia ? null : r.dias[x.d]; dia = d;
+      h += (aberto ? '</div>' : '') + '<div class="card" style="padding:4px 16px 6px"><div class="grupo cartao-h"><span>' + (x.semDia ? 'Sem dia definido' : esc(nomeDia(x.d))) + '</span>' + (s === null || s === undefined ? '' : '<span class="fim-dia' + (s < 0 ? ' neg' : '') + '">saldo ' + brl(s) + '</span>') + '</div>' + (x.semDia ? '<div class="dica" style="margin:0 2px 4px">Já pagos ou recebidos, sem o dia exato. Já estão no saldo e não entram em Entrou e Saiu.</div>' : ''); aberto = true;
+    }
+    h += '<div class="item toque" role="button" tabindex="0" data-i="' + i + '">' + iconeCat(x.cartao ? 'cartão' : x.cat || 'acerto').html + '<div class="meio"><b>' + esc(x.txt.charAt(0).toUpperCase() + x.txt.slice(1)) + '</b><small>' + esc(x.cartao ? 'ver compras' : [x.cat === x.txt ? '' : x.cat, x.info].filter(Boolean).join(' · ')) + '</small></div>' +
+      '<div class="v ' + (x.v > 0 ? 'pos' : '') + '">' + (x.v > 0 ? '+' : '−') + brl(Math.abs(x.v)) + ' <span class="seta">›</span></div></div>';
+  });
+  h += aberto ? '</div>' : '<div class="card vazio">Nada entrou nem saiu neste mês.</div>';
+  $('#exc-corpo').innerHTML = h + '<div class="dica" style="text-align:center">' + (aberto ? 'Toque para editar ou apagar. ' : '') + 'Aqui o mês vai do dia 1 ao último, como no banco. Compra no cartão aparece quando a fatura é paga.</div>';
+  $$('#exc-corpo [data-i]').forEach(function (el) { el.onclick = function () {
+    var x = r.itens[+el.dataset.i];
+    if (x.cartao) { fatSel = x.mes || fatSel; fatAbertos = {}; fatAbertos[x.cartao] = true; irPara('cartoes'); return; }
+    if (!x.id) { toast('Digitado direto na planilha: edite por lá.'); return; }
+    if (el.dataset.ok) return; el.dataset.ok = '1';
+    editarPeloId(x.id, x.mes, function () { recarregarTela(); }).catch(erro).then(function () { delete el.dataset.ok; });
+  }; });
+}
+$('#exc-voltar').onclick = function () { history.back(); };
+window.addEventListener('popstate', function () {
+  if (!EXC) return;
+  if ($('#modal').classList.contains('on')) { fecharModal(); history.pushState({ exc: 1 }, ''); return; }
+  var y = EXC.rolagem; EXC = null; mostrarTela('saldos'); ROLAR = { t: 'saldos', y: y }; carregarSaldos();
+});
+
 /* ================================================================ cadastros (engrenagem, no alto) */
 var CAD = null;   // {d: dados, lista: '' = menu, de: aba de onde veio}
 var LISTAS_CAD = {
@@ -2156,7 +2219,7 @@ var LISTAS_CAD = {
 };
 $('#quem').onclick = function () {
   if (!D || !D.pessoa || CAD) return;
-  var on = $('nav button.on'), deDet = !!DET || EXT; DET = null; EXT = false;
+  var on = $('nav button.on'), deDet = !!DET || EXT || !!EXC; DET = null; EXT = false; EXC = null;
   CAD = { d: null, lista: '', de: on ? on.dataset.t : 'inicio' };
   if (!deDet) try { history.pushState({ cad: 1 }, ''); } catch (e) {}
   mostrarTela('cadastros'); mostrarCad(); lerCadastros();
