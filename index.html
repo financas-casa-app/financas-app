@@ -2,12 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-ORYzCVHiLMZKlGUOtVhvy0mDn0UJRT/lvihKZKW+Mdo='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oKzSDUsEkbVfw7+VMsIWZoHNwucRvxD4O8LhhVIckWc=' 'sha256-I6/Kx178fbL/n0tQx5DC5oucZ3qMEjf7PHXZHT2+GAk=' 'sha256-lAxYSMpLUp7oyBrjEvSIaXtiqyJjygD93zhN0bV5waw=' 'sha256-nvzkvIpQ9ZRzirCilQ6JYShemMRdIhkAjrJGLMCSkio='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fa">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="versao" content="0a1f97f540">
+<meta name="versao" content="8159d53944">
 <title>Finanças</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
@@ -132,7 +132,7 @@ if (celularEscuro.addEventListener) celularEscuro.addEventListener('change', apl
   .grupo::first-letter { text-transform:uppercase; }
   #toast { position:fixed; left:50%; top:62px; transform:translateX(-50%); background:#22303c; color:#fff; padding:12px 18px; border-radius:14px;
            font-size:14px; max-width:90%; opacity:0; transition:opacity .25s; z-index:20; pointer-events:none; }
-  #toast { white-space:pre-line; } #toast.on { opacity:1; } #toast button { pointer-events:auto; border:0; background:none; color:#7fe3c0; font:inherit; font-weight:700; padding:4px 0 4px 16px; }
+  #toast { white-space:pre-line; width:max-content; } #toast.on { opacity:1; } #toast button { pointer-events:auto; border:0; background:none; color:#7fe3c0; font:inherit; font-weight:700; padding:4px 0 4px 16px; }
   #fila-aviso { display:none; width:100%; text-align:left; border:0; background:var(--amar); color:var(--amar-txt); border-radius:14px; padding:12px 14px; margin-bottom:12px; font:inherit; font-size:14px; } #fila-aviso.on { display:block; }
   #nova { display:none; align-items:center; justify-content:space-between; gap:12px; background:var(--card); border:1px solid var(--borda); border-radius:14px; padding:10px 10px 10px 14px; margin-bottom:12px; font-size:14px; } #nova.on { display:flex; } #nova .btn { width:auto; padding:10px 16px; margin:0; }
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:15; display:none; align-items:flex-end; }
@@ -766,6 +766,12 @@ function toastAcao(msg, rotulo, acao) {
   toast(msg, 9000); var b = document.createElement('button'); b.textContent = rotulo; $('#toast').appendChild(b);
   b.onclick = function () { $('#toast').classList.remove('on'); b.remove(); acao(); };
 }
+/** Aviso da baixa com o saldo novo da conta. r = resposta de marcarPago/desmarcarPago (true = sem saldo para mostrar). */
+function toastBaixa(msg, r, rec) {
+  if (!r || typeof r.saldo !== 'number') { toast(msg, 3500); return; }
+  var neg = r.saldo < 0;
+  toast(msg + '\n' + (neg ? '⚠ ' + r.conta + ' ficou negativo: ' : r.conta + ': ') + (neg ? '−\u2060' : '') + brl(Math.abs(r.saldo)) + (r.antes ? '\nEste valor já ' + (rec ? 'estava somado' : 'tinha sido descontado') + ' no saldo que vocês informaram.' : ''), neg || r.antes ? 8000 : 5000);
+}
 function erro(e) { toast('⚠ ' + (e && e.message ? e.message : e), 6000); }
 function isoHoje() { return D ? D.hoje : new Date().toISOString().slice(0, 10); }
 function mesDe(iso) { return iso.slice(0, 7) + '-01'; }
@@ -1326,8 +1332,8 @@ function perguntarPrevisto(x) {
     this.disabled = true;
     (recebeu ? api('marcarPago', x.id, f.valor, f.data, f.conta)
       : api('editar', x.id, { data: x.data, tipo: 'Receita', pessoa: x.pessoa, categoria: x.categoria, subcategoria: x.subcategoria, descricao: x.descricao, valor: f.valor, conta: f.conta }))
-      .then(function () {
-        tirarDaFila(f.chave); fecharModal(); toast('✔ ' + nome + (recebeu ? ' recebido' : ' atualizado') + ' · ' + nomeMes(f.competencia), 3500);
+      .then(function (r) {
+        tirarDaFila(f.chave); fecharModal(); toastBaixa('✔ ' + nome + (recebeu ? ' recebido' : ' atualizado') + ' · ' + nomeMes(f.competencia), r, true);
         esconderForm(); $('#frase').value = '';
       }).catch(function (e) { fecharModal(); erro(e); soltarSalvar(); });
   };
@@ -1638,11 +1644,11 @@ function abrirConta(x) {
   if ($('#c-pagar')) $('#c-pagar').onclick = function () {
     var v = Number($('#c-valor').value.replace(/\./g, '').replace(',', '.')); if (!(v > 0)) { toast('Informe o valor.'); return; }
     this.disabled = true;
-    api('marcarPago', alvoDe(x), v, $('#c-data').value, $('#c-conta').value).then(function () { fecharModal(); toast('✔ ' + x.descricao + (rec ? ' recebido' : x.tipo === 'outro' ? ' feito' : ' paga')); contaMudou(x); }).catch(erro);
+    api('marcarPago', alvoDe(x), v, $('#c-data').value, $('#c-conta').value).then(function (r) { fecharModal(); toastBaixa('✔ ' + x.descricao + (rec ? ' recebido' : x.tipo === 'outro' ? ' feito' : ' paga'), r, rec); contaMudou(x); }).catch(erro);
   };
   if ($('#c-desfazer')) $('#c-desfazer').onclick = function () {
     this.disabled = true;
-    api('desmarcarPago', alvoDe(x)).then(function () { fecharModal(); toast(rec ? 'Voltou para a receber' : 'Voltou para a pagar'); contaMexida(); }).catch(erro);
+    api('desmarcarPago', alvoDe(x)).then(function (r) { fecharModal(); toastBaixa(rec ? 'Voltou para a receber' : 'Voltou para a pagar', r); contaMexida(); }).catch(erro);
   };
   if ($('#c-venc')) $('#c-venc').onclick = function () {
     var d = +$('#c-dia').value; if (!(d >= 1 && d <= 31)) { toast('Dia de 1 a 31.'); return; }

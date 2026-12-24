@@ -1,5 +1,5 @@
 // Guarda só as telas (nunca dados). Busca a versão nova na internet e usa a guardada quando está sem conexão.
-const CACHE = 'financas-telas-0a1f97f540';
+const CACHE = 'financas-telas-8159d53944';
 const LEITOR = 'financas-leitor-6df3136c3c';   // leitor de PDF: pesado, por isso só baixa de novo quando ele mesmo muda
 const TELAS = ['./', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(TELAS))); });
